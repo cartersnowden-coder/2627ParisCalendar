@@ -13,6 +13,7 @@ const child = spawn(process.execPath, ["scripts/dev.mjs"], {
   env: {
     ...process.env,
     NODE_ENV: "test",
+    DATABASE_URL: "",
     APP_ORIGIN: "http://127.0.0.1:5174",
     ADMIN_USERNAME: "browser-test-admin",
     ADMIN_PASSWORD_HASH: `scrypt:${salt}:${hash.toString("hex")}`,

@@ -8,13 +8,16 @@ if (process.env.NODE_ENV === "production")
     "Use Vercel for production; this development server binds only to loopback.",
   );
 await mkdir(".local", { recursive: true });
-const db: Database = process.env.DATABASE_URL
-  ? productionDatabase()
-  : new PGlite(
-      process.env.LOCAL_DATABASE_PATH === ":memory:"
-        ? undefined
-        : process.env.LOCAL_DATABASE_PATH || ".local/calendar",
-    );
+const db: Database =
+  process.env.NODE_ENV === "test"
+    ? new PGlite()
+    : process.env.DATABASE_URL
+      ? productionDatabase()
+      : new PGlite(
+          process.env.LOCAL_DATABASE_PATH === ":memory:"
+            ? undefined
+            : process.env.LOCAL_DATABASE_PATH || ".local/calendar",
+        );
 const handle = createHandler(() => db, configuration);
 const server = createServer(async (req, res) => {
   try {
