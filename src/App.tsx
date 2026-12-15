@@ -1,34 +1,43 @@
-import { CalendarBlank, CalendarDots, ClockCounterClockwise, Gear, List, MagnifyingGlass, Plus, ShieldWarning, SlidersHorizontal, UsersThree } from "@phosphor-icons/react";
-import { useEffect, useMemo, useState } from "react";
-import { demoDates, seedEvents, seedStreams } from "./data";
-import { MonthView, ThreeDayView, TodayView, WeekView } from "./components/CalendarViews";
+import {
+  CalendarBlank,
+  CalendarDots,
+  ClockCounterClockwise,
+  Gear,
+  List,
+  MagnifyingGlass,
+  Plus,
+  ShieldWarning,
+  SlidersHorizontal,
+  UsersThree,
+} from "@phosphor-icons/react";
+import { useEffect, useMemo, useState, useRef } from "react";
+import { defaultStreams } from "./defaults";
+import { addDays, format, parseISO } from "date-fns";
+import { fromZonedTime, formatInTimeZone } from "date-fns-tz";
+import { loadCalendar, saveCalendar, logout } from "./api";
+import { type CalendarState, type Snapshot } from "./shared";
+import AdminAccess from "./components/AdminAccess";
+import {
+  MonthView,
+  ThreeDayView,
+  TodayView,
+  WeekView,
+} from "./components/CalendarViews";
 import EventSheet from "./components/EventSheet";
 import StreamSettings from "./components/StreamSettings";
 import EmergencyPage from "./components/EmergencyPage";
-import { seedEmergencySections } from "./emergencyData";
+
 import { DESKTOP_VIEW_ORDER } from "./navigation";
-import type { CalendarEvent, CalendarView, EmergencySection, Role, Stream } from "./types";
-import { readEmergencySections, writeEmergencySections } from "./utils/emergency";
+import type { CalendarEvent, CalendarView } from "./types";
+
 import { eventLocalDate } from "./utils/time";
 import { deleteStreamSafely } from "./utils/streams";
 
-const STREAMS_KEY = "sse-demo-streams-v2";
-const EVENTS_KEY = "sse-demo-events-v2";
-
-function readStored<T>(key: string, fallback: T): T {
-  try {
-    const stored = localStorage.getItem(key);
-    return stored ? JSON.parse(stored) as T : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-const blankEvent = (): CalendarEvent => ({
-  id: `event-${crypto.randomUUID()}`,
+const blankEvent = (date: string): CalendarEvent => ({
+  id: crypto.randomUUID(),
   title: "",
-  startAt: "2027-01-22T09:00:00+01:00",
-  endAt: "2027-01-22T10:00:00+01:00",
+  startAt: fromZonedTime(date + "T09:00", "Europe/Paris").toISOString(),
+  endAt: fromZonedTime(date + "T10:00", "Europe/Paris").toISOString(),
   timeZone: "Europe/Paris",
   city: "Paris",
   allDay: false,
@@ -41,121 +50,616 @@ const blankEvent = (): CalendarEvent => ({
 });
 
 export default function App() {
-  const [events, setEvents] = useState<CalendarEvent[]>(() => readStored(EVENTS_KEY, seedEvents));
-  const [streams, setStreams] = useState<Stream[]>(() => readStored(STREAMS_KEY, seedStreams));
-  const [emergencySections, setEmergencySections] = useState<EmergencySection[]>(() => readEmergencySections(localStorage, seedEmergencySections));
+  const sequence = useRef(0);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [showAccess, setShowAccess] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [now, setNow] = useState(() => new Date());
+  const events = snapshot?.data.events || [];
+  const streams = snapshot?.data.streams || [];
+  const emergencySections = snapshot?.data.emergencySections || [];
+  const role = snapshot?.role || "Viewer";
+  const refresh = async () => {
+    const request = ++sequence.current;
+    try {
+      const next = await loadCalendar();
+      if (request !== sequence.current) return;
+      setSnapshot((current) =>
+        !current || next.revision >= current.revision ? next : current,
+      );
+      setLoadError("");
+    } catch (e) {
+      setLoadError(
+        e instanceof Error ? e.message : "Unable to load the calendar.",
+      );
+    }
+  };
+  const persist = async (data: CalendarState) => {
+    if (!snapshot || role !== "Admin")
+      throw new Error("Admin sign-in is required to make changes.");
+    ++sequence.current;
+    setStatusMessage("");
+    setSaving(true);
+    setSaveError("");
+    try {
+      const next = await saveCalendar(
+        data,
+        snapshot.revision,
+        snapshot.csrfToken || "",
+      );
+      setSnapshot(next);
+      setStatusMessage("Saved to the shared calendar.");
+    } catch (e) {
+      setSaveError(
+        e instanceof Error ? e.message : "Changes could not be saved.",
+      );
+      throw e;
+    } finally {
+      setSaving(false);
+    }
+  };
+  const apply = (change: Partial<CalendarState>) =>
+    persist({ ...snapshot!.data, ...change });
   const [view, setView] = useState<CalendarView>("today");
-  const [selectedDate, setSelectedDate] = useState("2027-01-20");
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [selectedDate, setSelectedDate] = useState(() =>
+    formatInTimeZone(new Date(), "Europe/Paris", "yyyy-MM-dd"),
+  );
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
+    null,
+  );
   const [sheetMode, setSheetMode] = useState<"view" | "edit">("view");
-  const [role, setRole] = useState<Role>("Admin");
+
   const [search, setSearch] = useState("");
   const [activeStreams, setActiveStreams] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCentral, setShowCentral] = useState(false);
 
-  useEffect(() => localStorage.setItem(EVENTS_KEY, JSON.stringify(events)), [events]);
-  useEffect(() => localStorage.setItem(STREAMS_KEY, JSON.stringify(streams)), [streams]);
-  useEffect(() => writeEmergencySections(localStorage, emergencySections), [emergencySections]);
-  useEffect(() => { document.title = view === "emergency" ? "Emergency | Les Spurs 2027" : "Les Spurs 2027 | Operations Calendar"; }, [view]);
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (
+      selectedEvent ||
+      showSettings ||
+      showAccess ||
+      saving ||
+      (view === "emergency" && role === "Admin")
+    )
+      return;
+    const timer = setInterval(() => void refresh(), 30000);
+    const visible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [selectedEvent, showSettings, showAccess, saving, view, role]);
+  useEffect(() => {
+    if (!statusMessage) return;
+    const timer = setTimeout(() => setStatusMessage(""), 5000);
+    return () => clearTimeout(timer);
+  }, [statusMessage]);
+  const dates = Array.from({ length: 7 }, (_, i) =>
+    format(addDays(parseISO(selectedDate), i - 3), "yyyy-MM-dd"),
+  );
+  useEffect(() => {
+    document.title =
+      view === "emergency"
+        ? "Emergency | Les Spurs 2027"
+        : "Les Spurs 2027 | Operations Calendar";
+  }, [view]);
 
-  const filteredEvents = useMemo(() => events.filter((event) => {
-    const query = search.trim().toLowerCase();
-    const matchesQuery = !query || [event.title, event.location, event.owner, event.description, event.transportationNotes].some((value) => value?.toLowerCase().includes(query));
-    const matchesStream = activeStreams.length === 0 || event.streamIds.some((id) => activeStreams.includes(id));
-    return matchesQuery && matchesStream;
-  }), [events, search, activeStreams]);
+  const filteredEvents = useMemo(
+    () =>
+      events.filter((event) => {
+        const query = search.trim().toLowerCase();
+        const matchesQuery =
+          !query ||
+          [
+            event.title,
+            event.location,
+            event.owner,
+            event.description,
+            event.transportationNotes,
+          ].some((value) => value?.toLowerCase().includes(query));
+        const matchesStream =
+          activeStreams.length === 0 ||
+          event.streamIds.some((id) => activeStreams.includes(id));
+        return matchesQuery && matchesStream;
+      }),
+    [events, search, activeStreams],
+  );
 
-  const visibleStreams = streams.filter((stream) => stream.active).sort((a, b) => a.sortOrder - b.sortOrder);
+  const visibleStreams = streams
+    .filter((stream) => stream.active)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   const activeFilterCount = activeStreams.length + (search ? 1 : 0);
 
-  const openEvent = (event: CalendarEvent) => { setSelectedEvent(event); setSheetMode("view"); };
-  const saveEvent = (event: CalendarEvent) => {
-    setEvents((current) => current.some((item) => item.id === event.id) ? current.map((item) => item.id === event.id ? event : item) : [...current, event]);
+  const openEvent = (event: CalendarEvent) => {
     setSelectedEvent(event);
     setSheetMode("view");
   };
-  const deleteEvent = (id: string) => { setEvents((current) => current.filter((event) => event.id !== id)); setSelectedEvent(null); };
-  const addEvent = () => { setSelectedEvent(blankEvent()); setSheetMode("edit"); };
-  const dayClick = (date: string) => { setSelectedDate(date); setView("today"); };
-  const deleteStream = (id: string, replacementId?: string) => {
+  const saveEvent = async (event: CalendarEvent) => {
+    await apply({
+      events: events.some((e) => e.id === event.id)
+        ? events.map((e) => (e.id === event.id ? event : e))
+        : [...events, event],
+    });
+    setSelectedEvent(event);
+    setSheetMode("view");
+  };
+  const deleteEvent = async (id: string) => {
+    await apply({ events: events.filter((e) => e.id !== id) });
+    setSelectedEvent(null);
+  };
+  const addEvent = () => {
+    const event = blankEvent(selectedDate);
+    event.streamIds = streams.some((s) => s.id === "staff")
+      ? ["staff"]
+      : streams
+          .filter((s) => s.active)
+          .slice(0, 1)
+          .map((s) => s.id);
+    setSelectedEvent(event);
+    setSheetMode("edit");
+  };
+  const dayClick = (date: string) => {
+    setSelectedDate(date);
+    setView("today");
+  };
+  const deleteStream = async (id: string, replacementId?: string) => {
     try {
       const next = deleteStreamSafely(streams, events, id, replacementId);
-      setStreams(next.streams);
-      setEvents(next.events);
+      await apply({ streams: next.streams, events: next.events });
       setActiveStreams((current) => current.filter((item) => item !== id));
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Unable to delete stream");
+      setSaveError(
+        error instanceof Error ? error.message : "Unable to delete stream",
+      );
+      throw error;
     }
   };
 
-  const viewProps = { events: filteredEvents, streams, selectedDate, showCentral, onEventClick: openEvent, onDayClick: dayClick };
+  const viewProps = {
+    now: now.toISOString(),
+    events: filteredEvents,
+    streams,
+    selectedDate,
+    showCentral,
+    onEventClick: openEvent,
+    onDayClick: dayClick,
+  };
 
   return (
     <div className="app-shell">
       <header className="brand-header">
-        <div className="brand-lockup"><img src="/brand/les-spurs-white.png" alt="Les Spurs 2027" /><div><span>Global Games</span><strong>Operations calendar</strong></div></div>
+        <div className="brand-lockup">
+          <img src="/brand/les-spurs-white.png" alt="Les Spurs 2027" />
+          <div>
+            <span>Global Games</span>
+            <strong>Operations calendar</strong>
+          </div>
+        </div>
         <div className="header-actions">
-          <label className="role-switcher"><span>Demo role</span><select value={role} onChange={(e) => setRole(e.target.value as Role)}><option>Admin</option><option>Editor</option><option>Viewer</option></select></label>
-          {role === "Admin" && <button className="header-icon" onClick={() => setShowSettings(true)} aria-label="Manage streams"><Gear size={22} /></button>}
+          {role === "Admin" ? (
+            <button
+              className="secondary-button"
+              onClick={async () => {
+                try {
+                  await logout(snapshot?.csrfToken);
+                  setSelectedEvent(null);
+                  setShowSettings(false);
+                  await refresh();
+                } catch (e) {
+                  setSaveError(
+                    e instanceof Error ? e.message : "Unable to sign out",
+                  );
+                }
+              }}
+            >
+              Sign out
+            </button>
+          ) : (
+            <button
+              className="secondary-button"
+              onClick={() => setShowAccess(true)}
+            >
+              Admin sign-in
+            </button>
+          )}
+          {role === "Admin" && (
+            <button
+              className="header-icon"
+              onClick={() => setShowSettings(true)}
+              aria-label="Manage streams"
+            >
+              <Gear size={22} />
+            </button>
+          )}
         </div>
       </header>
 
-      <div className="prototype-banner"><strong>Prototype</strong><span>{view === "emergency" ? "Emergency content is placeholder-only and not operational." : "Fictional sample schedule. Times display in each event's local zone."}</span></div>
-
+      <div className="prototype-banner">
+        <strong>Shared calendar</strong>
+        <span>
+          {role === "Admin"
+            ? "Admin editing enabled"
+            : "Read-only · Admin sign-in required to edit"}{" "}
+          · Event-local times
+        </span>
+      </div>
+      {(loadError || saveError) && (
+        <div className="service-message" role="alert">
+          <p>{saveError || loadError}</p>
+          <button
+            onClick={() => {
+              if (
+                !window.confirm(
+                  "Reload the latest shared calendar? Unsaved changes in open editors will be discarded.",
+                )
+              )
+                return;
+              setSelectedEvent(null);
+              setShowSettings(false);
+              setSaveError("");
+              void refresh();
+            }}
+          >
+            Reload shared calendar
+          </button>
+        </div>
+      )}
+      {!snapshot && !loadError && (
+        <p className="service-message" role="status">
+          Loading shared calendar…
+        </p>
+      )}
+      {statusMessage && (
+        <p className="service-message" role="status">
+          {statusMessage}
+        </p>
+      )}
       <main className="calendar-shell">
         <aside className="desktop-sidebar">
-          <div className="sidebar-section"><h2>Views</h2>{DESKTOP_VIEW_ORDER.filter((item) => item !== "emergency").map((item) => <button key={item} className={view === item ? "is-active" : ""} onClick={() => setView(item)}>{item === "today" ? <List /> : item === "three-day" ? <ClockCounterClockwise /> : item === "week" ? <CalendarDots /> : <CalendarBlank />}{item === "three-day" ? "3-Day" : item[0].toUpperCase() + item.slice(1)}</button>)}</div>
-          <div className="sidebar-section"><h2>Streams</h2><button className={activeStreams.length === 0 ? "is-active" : ""} onClick={() => setActiveStreams([])}>All streams</button>{visibleStreams.map((stream) => <button key={stream.id} onClick={() => setActiveStreams((current) => current.includes(stream.id) ? current.filter((id) => id !== stream.id) : [...current, stream.id])} className={activeStreams.includes(stream.id) ? "is-active" : ""}><span className="sidebar-swatch" style={{ backgroundColor: stream.color }} />{stream.name}</button>)}</div>
-          <button className={`desktop-emergency-link ${view === "emergency" ? "is-active" : ""}`} onClick={() => setView("emergency")}><ShieldWarning size={21} />Emergency</button>
+          <div className="sidebar-section">
+            <h2>Views</h2>
+            {DESKTOP_VIEW_ORDER.filter((item) => item !== "emergency").map(
+              (item) => (
+                <button
+                  key={item}
+                  className={view === item ? "is-active" : ""}
+                  onClick={() => setView(item)}
+                >
+                  {item === "today" ? (
+                    <List />
+                  ) : item === "three-day" ? (
+                    <ClockCounterClockwise />
+                  ) : item === "week" ? (
+                    <CalendarDots />
+                  ) : (
+                    <CalendarBlank />
+                  )}
+                  {item === "three-day"
+                    ? "3-Day"
+                    : item[0].toUpperCase() + item.slice(1)}
+                </button>
+              ),
+            )}
+          </div>
+          <div className="sidebar-section">
+            <h2>Streams</h2>
+            <button
+              className={activeStreams.length === 0 ? "is-active" : ""}
+              onClick={() => setActiveStreams([])}
+            >
+              All streams
+            </button>
+            {visibleStreams.map((stream) => (
+              <button
+                key={stream.id}
+                onClick={() =>
+                  setActiveStreams((current) =>
+                    current.includes(stream.id)
+                      ? current.filter((id) => id !== stream.id)
+                      : [...current, stream.id],
+                  )
+                }
+                className={activeStreams.includes(stream.id) ? "is-active" : ""}
+              >
+                <span
+                  className="sidebar-swatch"
+                  style={{ backgroundColor: stream.color }}
+                />
+                {stream.name}
+              </button>
+            ))}
+          </div>
+          <button
+            className={`desktop-emergency-link ${view === "emergency" ? "is-active" : ""}`}
+            onClick={() => setView("emergency")}
+          >
+            <ShieldWarning size={21} />
+            Emergency
+          </button>
         </aside>
 
         <section className="calendar-main">
-          {view !== "emergency" && <><div className="mobile-toolbar">
-            <button className="filter-button" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal size={19} />Filters{activeFilterCount > 0 && <span>{activeFilterCount}</span>}</button>
-            <label className="central-toggle"><input type="checkbox" checked={showCentral} onChange={(e) => setShowCentral(e.target.checked)} />Show CT</label>
-          </div>
+          {view !== "emergency" && (
+            <>
+              <div className="mobile-toolbar">
+                <button
+                  className="filter-button"
+                  onClick={() => setShowFilters(!showFilters)}
+                >
+                  <SlidersHorizontal size={19} />
+                  Filters
+                  {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
+                </button>
+                <label className="central-toggle">
+                  <input
+                    type="checkbox"
+                    checked={showCentral}
+                    onChange={(e) => setShowCentral(e.target.checked)}
+                  />
+                  Show CT
+                </label>
+              </div>
 
-          <div className="search-row">
-            <label className="search-box"><MagnifyingGlass size={19} /><input type="search" placeholder="Search events, owners, locations" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-            <label className="central-toggle desktop-ct"><input type="checkbox" checked={showCentral} onChange={(e) => setShowCentral(e.target.checked)} />Show CT secondarily</label>
-          </div>
+              <div className="search-row">
+                <label className="search-box">
+                  <MagnifyingGlass size={19} />
+                  <input
+                    type="search"
+                    placeholder="Search events, owners, locations"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </label>
+                <label className="central-toggle desktop-ct">
+                  <input
+                    type="checkbox"
+                    checked={showCentral}
+                    onChange={(e) => setShowCentral(e.target.checked)}
+                  />
+                  Show CT secondarily
+                </label>
+              </div>
 
-          <nav className="mobile-view-tabs" aria-label="Calendar view">
-            {(["today", "three-day", "week", "month"] as CalendarView[]).map((item) => (
-              <button key={item} className={view === item ? "is-active" : ""} onClick={() => setView(item)}>
-                {item === "three-day" ? "3-Day" : item[0].toUpperCase() + item.slice(1)}
-              </button>
-            ))}
-          </nav>
+              <nav className="mobile-view-tabs" aria-label="Calendar view">
+                {(
+                  ["today", "three-day", "week", "month"] as CalendarView[]
+                ).map((item) => (
+                  <button
+                    key={item}
+                    className={view === item ? "is-active" : ""}
+                    onClick={() => setView(item)}
+                  >
+                    {item === "three-day"
+                      ? "3-Day"
+                      : item[0].toUpperCase() + item.slice(1)}
+                  </button>
+                ))}
+              </nav>
 
-          {showFilters && <div className="mobile-filters"><div className="filter-heading"><strong>Filter streams</strong><button onClick={() => { setActiveStreams([]); setSearch(""); }}>Clear all</button></div>{visibleStreams.map((stream) => <button key={stream.id} className={activeStreams.includes(stream.id) ? "is-active" : ""} onClick={() => setActiveStreams((current) => current.includes(stream.id) ? current.filter((id) => id !== stream.id) : [...current, stream.id])}><span style={{ backgroundColor: stream.color }} />{stream.name}</button>)}</div>}
+              {showFilters && (
+                <div className="mobile-filters">
+                  <div className="filter-heading">
+                    <strong>Filter streams</strong>
+                    <button
+                      onClick={() => {
+                        setActiveStreams([]);
+                        setSearch("");
+                      }}
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                  {visibleStreams.map((stream) => (
+                    <button
+                      key={stream.id}
+                      className={
+                        activeStreams.includes(stream.id) ? "is-active" : ""
+                      }
+                      onClick={() =>
+                        setActiveStreams((current) =>
+                          current.includes(stream.id)
+                            ? current.filter((id) => id !== stream.id)
+                            : [...current, stream.id],
+                        )
+                      }
+                    >
+                      <span style={{ backgroundColor: stream.color }} />
+                      {stream.name}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-          <nav className="date-strip" aria-label="Demo dates">{demoDates.map((date) => { const count = filteredEvents.filter((event) => eventLocalDate(event) === date).length; return <button key={date} className={selectedDate === date ? "is-active" : ""} onClick={() => setSelectedDate(date)}><span>{new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}</span><strong>{Number(date.slice(-2))}</strong>{count > 1 && <small>{count}</small>}</button>; })}</nav>
-
-          </>}
+              <div className="date-navigation">
+                <button
+                  onClick={() =>
+                    setSelectedDate(
+                      format(addDays(parseISO(selectedDate), -7), "yyyy-MM-dd"),
+                    )
+                  }
+                >
+                  Previous week
+                </button>
+                <label>
+                  Date
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) =>
+                      e.target.value && setSelectedDate(e.target.value)
+                    }
+                  />
+                </label>
+                <button
+                  onClick={() =>
+                    setSelectedDate(
+                      formatInTimeZone(
+                        new Date(),
+                        "Europe/Paris",
+                        "yyyy-MM-dd",
+                      ),
+                    )
+                  }
+                >
+                  Today
+                </button>
+                <button
+                  onClick={() =>
+                    setSelectedDate(
+                      format(addDays(parseISO(selectedDate), 7), "yyyy-MM-dd"),
+                    )
+                  }
+                >
+                  Next week
+                </button>
+              </div>
+              <nav className="date-strip" aria-label="Browse dates">
+                {dates.map((date) => {
+                  const count = filteredEvents.filter(
+                    (event) => eventLocalDate(event) === date,
+                  ).length;
+                  return (
+                    <button
+                      key={date}
+                      className={selectedDate === date ? "is-active" : ""}
+                      onClick={() => setSelectedDate(date)}
+                    >
+                      <span>
+                        {new Date(`${date}T12:00:00`).toLocaleDateString(
+                          "en-US",
+                          { weekday: "short" },
+                        )}
+                      </span>
+                      <strong>{Number(date.slice(-2))}</strong>
+                      {count > 1 && <small>{count}</small>}
+                    </button>
+                  );
+                })}
+              </nav>
+            </>
+          )}
 
           {view === "today" && <TodayView {...viewProps} />}
           {view === "three-day" && <ThreeDayView {...viewProps} />}
           {view === "week" && <WeekView {...viewProps} />}
           {view === "month" && <MonthView {...viewProps} />}
-          {view === "emergency" && <EmergencyPage sections={emergencySections} role={role} onChange={setEmergencySections} onReset={() => setEmergencySections(seedEmergencySections)} onReturn={() => setView("today")} />}
+          {view === "emergency" && (
+            <EmergencyPage
+              sections={emergencySections}
+              role={role}
+              onChange={(sections) => apply({ emergencySections: sections })}
+              onReset={() => Promise.resolve()}
+              onReturn={() => setView("today")}
+            />
+          )}
         </section>
       </main>
 
       <nav className="bottom-nav" aria-label="Primary navigation">
-        <button className={view === "today" ? "is-active" : ""} onClick={() => setView("today")}><List /><span>Today</span></button>
-        <button className={["three-day", "week", "month"].includes(view) ? "is-active" : ""} onClick={() => setView("week")}><CalendarBlank /><span>Calendar</span></button>
-        <button onClick={() => { setActiveStreams((current) => current.length ? current : ["staff"]); setShowFilters(true); }}><UsersThree /><span>My View</span></button>
-        {role === "Admin" ? <button onClick={() => setShowSettings(true)}><Gear /><span>Manage</span></button> : <button onClick={() => setShowFilters(true)}><SlidersHorizontal /><span>More</span></button>}
-        <button className={view === "emergency" ? "is-active is-emergency" : "is-emergency"} onClick={() => setView("emergency")}><ShieldWarning /><span>Emergency</span></button>
+        <button
+          className={view === "today" ? "is-active" : ""}
+          onClick={() => setView("today")}
+        >
+          <List />
+          <span>Today</span>
+        </button>
+        <button
+          className={
+            ["three-day", "week", "month"].includes(view) ? "is-active" : ""
+          }
+          onClick={() => setView("week")}
+        >
+          <CalendarBlank />
+          <span>Calendar</span>
+        </button>
+        <button
+          onClick={() => {
+            setActiveStreams((current) =>
+              current.length ? current : ["staff"],
+            );
+            setShowFilters(true);
+          }}
+        >
+          <UsersThree />
+          <span>My View</span>
+        </button>
+        {role === "Admin" ? (
+          <button onClick={() => setShowSettings(true)}>
+            <Gear />
+            <span>Manage</span>
+          </button>
+        ) : (
+          <button onClick={() => setShowFilters(true)}>
+            <SlidersHorizontal />
+            <span>More</span>
+          </button>
+        )}
+        <button
+          className={
+            view === "emergency" ? "is-active is-emergency" : "is-emergency"
+          }
+          onClick={() => setView("emergency")}
+        >
+          <ShieldWarning />
+          <span>Emergency</span>
+        </button>
       </nav>
 
-      {role !== "Viewer" && view !== "emergency" && <button className="fab" onClick={addEvent} aria-label="Add event"><Plus size={26} weight="bold" /></button>}
+      {role !== "Viewer" && view !== "emergency" && (
+        <button
+          className="fab"
+          disabled={!snapshot || saving}
+          onClick={addEvent}
+          aria-label="Add event"
+        >
+          <Plus size={26} weight="bold" />
+        </button>
+      )}
 
-      <EventSheet event={selectedEvent} streams={streams} role={role} showCentral={showCentral} mode={sheetMode} onClose={() => setSelectedEvent(null)} onEdit={() => setSheetMode("edit")} onSave={saveEvent} onDelete={deleteEvent} />
-      {showSettings && <StreamSettings streams={streams} events={events} onChange={setStreams} onDelete={deleteStream} onReset={() => { setStreams(seedStreams); setActiveStreams([]); }} onClose={() => setShowSettings(false)} />}
+      {showAccess && (
+        <AdminAccess
+          onClose={() => setShowAccess(false)}
+          onSignedIn={refresh}
+        />
+      )}
+      <EventSheet
+        event={selectedEvent}
+        streams={streams}
+        role={role}
+        showCentral={showCentral}
+        mode={sheetMode}
+        onClose={() => setSelectedEvent(null)}
+        onEdit={() => setSheetMode("edit")}
+        onSave={saveEvent}
+        onDelete={deleteEvent}
+        saving={saving}
+      />
+      {showSettings && (
+        <StreamSettings
+          streams={streams}
+          events={events}
+          onChange={(next) => apply({ streams: next })}
+          onDelete={deleteStream}
+          onReset={async () => {
+            await apply({ streams: defaultStreams });
+            setActiveStreams([]);
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
     </div>
   );
 }

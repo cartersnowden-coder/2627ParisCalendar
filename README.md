@@ -1,41 +1,77 @@
-# SS&E 2026-27 Global Games Calendar Prototype
+# Les Spurs 2027 · Shared operations calendar
 
-Mobile-first, local-only interactive prototype for coordinating the SS&E Global Games trip. It demonstrates overlapping calendar events, configurable stream categories, event-local time zones, role-aware editing, and realistic fictional sample data.
+The calendar is now a shared application: everyone with the normal URL can read it, while staff with the shared admin username and password can create, edit, and delete events, manage streams, and maintain reviewed emergency information. Server-side checks protect every write. The role selector and automatic fictional schedule are removed.
 
-## Run locally
+## Vercel setup before going live
+
+Keep the existing Vercel project connected to this repository. Deploy this change to a preview first, using a separate preview database.
+
+1. Connect a PostgreSQL database and obtain its pooled connection URL. Put it in the **server** environment variable `DATABASE_URL`; use your provider's TLS configuration with certificate verification enabled. Do not use Vercel's ephemeral filesystem as a database.
+2. Choose your admin username. Generate a password hash locally with `npm run password:hash`. Password entry is hidden; use at least 14 characters, preferably a password-manager-generated passphrase. The tool prints a hash, not the password.
+3. Set these Vercel environment variables, then redeploy:
+
+| Variable              | Value                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | PostgreSQL pooled URL                                                                  |
+| `APP_ORIGIN`          | Exact HTTPS origin users will open, currently `https://2627-paris-calendar.vercel.app` |
+| `ADMIN_USERNAME`      | The shared administrator username you chose                                            |
+| `ADMIN_PASSWORD_HASH` | Full `scrypt:...` output from the hash helper                                          |
+
+Use independent credentials and database URLs for Preview and Production. `APP_ORIGIN` must match the preview's exact origin to sign in there. None of these values belong in `VITE_*` variables, source control, issue comments, or pull requests. Missing configuration fails closed with a setup message; there is no default password.
+
+4. The first API request creates the four application tables and the default streams. The database role needs permission to create tables initially and to read/write those tables thereafter. Initial events are **empty**. Emergency categories start pending, with no phone numbers, URLs, or confirmed claims. Enter approved operational information after setup.
+5. Verify a read-only browser, admin sign-in, creating an event, viewing it from a second browser, editing, logout, stream management, and emergency draft/confirmation on the preview. Use the backup and restore features of your PostgreSQL provider before operational use.
+6. Promote only after the preview is verified and Production environment variables are set. The GitHub pull request does not itself configure your database, choose a production password, or merge/deploy to production.
+
+A future **redirect** from a Spurs.com URL can point to the Vercel URL. Since a redirect leaves the app running on the Vercel origin, `APP_ORIGIN` remains the Vercel origin. If the app is later served under a custom domain instead, change `APP_ORIGIN` to that origin and redeploy. No Spurs.com DNS or routing changes are included here.
+
+## Local setup
+
+Requires Node.js 22.12+ and npm.
 
 ```sh
-npm install
+npm ci
+npm run setup:local
 npm run dev
 ```
 
-## Verify
+Open http://127.0.0.1:5174. The setup script creates an ignored `.env.local` and private `.local/admin-access.txt` file containing a generated **local** admin username/password and hash. It never overwrites existing setup files or prints credentials into logs. You may instead copy `.env.example` to `.env.local`, choose your credentials, and generate a hash yourself.
+
+Without `DATABASE_URL`, local development uses persistent embedded PostgreSQL in `.local/calendar`. This embedded database is development-only. Production requires external PostgreSQL. The API binds to 127.0.0.1:3001 and Vite proxies requests to it. Port 5174 avoids colliding with the earlier prototype on port 5173. Local setup credentials do not automatically configure Vercel.
 
 ```sh
 npm run typecheck
 npm test
+npx playwright install chromium
+npm run test:browser
 npm run build
 ```
 
-The prototype uses browser local storage only. It does not connect to Microsoft 365, authenticate users, or deploy production services.
+Browser tests start an isolated in-memory PostgreSQL database and disposable test credentials. They do not use `.env.local` credentials or a live database. CI runs these checks on pull requests. No automatic production deployment workflow is added.
 
-## Brand use
+## Behavior and access
 
-- Primary mark: Les Spurs 2027
-- Display typography: Fixture Expanded and Fixture Condensed
-- Body typography: Karu
-- No Morning Memories, Misspiece, or secondary Rama fonts are loaded
+- Normal URL: publicly readable calendar. This is intentionally not a private staff-only viewing portal. Do not add private medical, passport, personal, or other restricted information to a public calendar.
+- Admin access: one shared account as requested. Passwords use salted scrypt (N=32768, r=8, p=3), and sessions expire after eight hours. Session tokens are hashed in the database and sent in HttpOnly, Secure, SameSite=Strict cookies in production.
+- Changing the username or password hash invalidates existing sessions after the new configuration is deployed. Logout invalidates that browser's session. No password is stored in localStorage. A shared account does not identify which individual staff member made a change.
+- Every write requires an admin session, an exact allowed Origin, and a CSRF token. Login attempts are throttled in PostgreSQL across server instances (20 attempts / 15 minutes; a valid login resets the counter). There is no public account registration or password-recovery email flow. Reset the configured credential hash through Vercel if needed.
+- Database revisions reject stale writes with a conflict message instead of silently overwriting someone else's update. The editor stays open when a save fails. Reload the latest shared state and reapply changes after a conflict.
+- Browsers refresh shared changes every 30 seconds and on returning to the tab, while event/stream/admin panels are closed. Emergency editing pauses background refresh. Edits appear immediately after the server confirms a save. The shared audit table records sign-ins and successful calendar revisions without storing passwords or session cookies.
+- Today uses the live clock and Paris date. Dates and months are no longer hard-coded to the fictional January week. Event time zones and secondary Central Time remain supported.
+- Emergency information remains pending until supplied and reviewed. Saving creates a Draft; confirmation is separate. Confirmed content requires a source/owner. Draft, pending, or sample phone/document actions remain disabled. Offline access is not implemented.
+- Existing browser-only demo data is not imported automatically. Fictional fixtures remain in test/source history but are not loaded into the operational calendar or client entrypoint.
 
-The included Les Spurs artwork and Fixture/Karu font files are provided for this
-approved SS&E prototype. All associated trademarks, artwork, and typeface rights
-remain with their respective owners; inclusion in this repository does not grant
-rights for unrelated reuse.
+## Files to review
 
-## Prototype status
+- `server/handler.ts`: read access, login/logout, session/CSRF checks, validation, revision control, persistence.
+- `server/database.ts`: PostgreSQL schema and initial empty calendar.
+- `src/shared.ts`: shared server/client input validation.
+- `api/calendar.ts`, `vercel.json`: Vercel API entrypoint and response headers.
+- `src/App.tsx`, `src/api.ts`: shared loading/saving, read-only visitor state, admin session UI.
+- `server/handler.test.ts`, `tests/shared-calendar.spec.ts`: authorization, persistence, conflicts, and browser regression checks.
 
-This repository is a product and UX prototype for internal evaluation. Sample
-events and emergency information are fictional. It is not an operational source
-of truth and must not be used for emergency response, live travel coordination,
-or production communications without the required organizational approvals and
-backend implementation.
+The existing supplied Les Spurs artwork and Fixture/Karu fonts are retained. Their rights remain with their respective owners; this repository grants no reuse rights.
 
+## Remaining operational work
+
+Configure Vercel/PostgreSQL and your chosen credentials, enter approved events and emergency material, verify the preview against your actual hosted database, and set up database backups. The Spurs.com redirect requires whoever manages that site. Physical iPhone/VoiceOver testing, individual staff accounts/MFA, individual audit attribution, offline availability, notifications, and full recurrence-series editing are not implemented by this change. No production-readiness certification is implied by the test suite.
