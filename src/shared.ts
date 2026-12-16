@@ -1,5 +1,6 @@
 import { z } from "zod";
 const text = z.string().trim().min(1).max(500);
+const eventDetail = z.string().trim().max(500);
 const optionalText = z.string().max(20000).optional();
 const instant = z
   .string()
@@ -18,7 +19,7 @@ const zone = z.string().refine((v) => {
 export const eventSchema = z
   .object({
     id: text,
-    title: text,
+    title: z.string().trim().min(1, "Enter an event title").max(500),
     startAt: instant,
     endAt: instant,
     timeZone: zone,
@@ -26,13 +27,13 @@ export const eventSchema = z
     allDay: z.boolean(),
     streamIds: z
       .array(text)
-      .min(1)
+      .min(1, "Choose at least one stream")
       .max(30)
       .refine((v) => new Set(v).size === v.length, "Streams must be unique"),
-    location: text,
-    meetingPoint: text,
-    owner: text,
-    audience: text,
+    location: eventDetail,
+    meetingPoint: eventDetail,
+    owner: eventDetail,
+    audience: eventDetail,
     status: z.enum(["Confirmed", "Tentative", "Changed", "Canceled"]),
     description: optionalText,
     transportationNotes: optionalText,

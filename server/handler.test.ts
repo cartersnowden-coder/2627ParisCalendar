@@ -88,6 +88,29 @@ const event = {
   status: "Confirmed",
 };
 describe("shared calendar API", () => {
+  it("saves and reloads an event while optional logistics are blank", async () => {
+    const auth = await admin();
+    const current = await state(auth.cookie);
+    const draft = {
+      ...event,
+      location: "",
+      meetingPoint: "",
+      owner: "",
+      audience: "",
+    };
+    const response = await call(
+      "state",
+      "PUT",
+      {
+        revision: current.revision,
+        data: { ...current.data, events: [draft] },
+      },
+      auth.cookie,
+      auth.csrf,
+    );
+    expect(response.status).toBe(200);
+    expect((await state()).data.events[0]).toMatchObject(draft);
+  });
   it("starts empty with no sample events, real dates, or confirmed emergency claims", async () => {
     const data = await state();
     expect(data.role).toBe("Viewer");
@@ -197,7 +220,8 @@ describe("shared calendar API", () => {
     const current = await state();
     for (const invalid of [
       { ...event, endAt: event.startAt },
-      { ...event, owner: "" },
+      { ...event, title: "" },
+      { ...event, streamIds: [] },
       { ...event, streamIds: ["nonexistent"] },
       { ...event, timeZone: "not-a-zone" },
     ]) {

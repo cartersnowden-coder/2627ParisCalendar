@@ -27,13 +27,10 @@ test("public readers and signed-in admin share durable events", async ({
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Add event", exact: true }).click();
   await page.getByRole("button", { name: "Save event", exact: true }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  for (const [label, value] of [
-    ["Title", "Shared browser verification"],
-    ["Location", "Operations room"],
-    ["Meeting point", "Reception"],
-    ["Owner", "Operations"],
-  ])
+  await expect(page.getByRole("alert")).toContainText(
+    "Title: Enter an event title",
+  );
+  for (const [label, value] of [["Title", "Shared browser verification"]])
     await page
       .getByRole("dialog")
       .getByLabel(label, { exact: true })

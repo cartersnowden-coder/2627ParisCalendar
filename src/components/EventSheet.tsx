@@ -79,7 +79,29 @@ export default function EventSheet({
     e.preventDefault();
     const parsed = eventSchema.safeParse(draft);
     if (!parsed.success) {
-      setError(parsed.error.issues.map((i) => i.message).join("; "));
+      const labels: Record<string, string> = {
+        title: "Title",
+        startAt: "Starts",
+        endAt: "Ends",
+        timeZone: "Time zone",
+        city: "City",
+        streamIds: "Streams",
+        location: "Location",
+        meetingPoint: "Meeting point",
+        owner: "Owner",
+        audience: "Audience",
+        transportationNotes: "Transportation notes",
+        description: "Description",
+        changeNote: "Change note",
+      };
+      setError(
+        parsed.error.issues
+          .map((i) => {
+            const field = String(i.path[0] ?? "Event");
+            return `${labels[field] ?? field}: ${i.message}`;
+          })
+          .join("; "),
+      );
       return;
     }
     setError("");
@@ -274,14 +296,14 @@ export default function EventSheet({
               </label>
             </div>
             <label>
-              Location
+              Location (optional)
               <input
                 value={draft.location}
                 onChange={(e) => update("location", e.target.value)}
               />
             </label>
             <label>
-              Meeting point
+              Meeting point (optional)
               <input
                 value={draft.meetingPoint}
                 onChange={(e) => update("meetingPoint", e.target.value)}
@@ -289,14 +311,14 @@ export default function EventSheet({
             </label>
             <div className="form-row">
               <label>
-                Owner
+                Owner (optional)
                 <input
                   value={draft.owner}
                   onChange={(e) => update("owner", e.target.value)}
                 />
               </label>
               <label>
-                Audience
+                Audience (optional)
                 <input
                   value={draft.audience}
                   onChange={(e) => update("audience", e.target.value)}
