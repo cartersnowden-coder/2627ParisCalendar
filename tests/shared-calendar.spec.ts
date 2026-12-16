@@ -5,7 +5,7 @@ test("public readers and signed-in admin share durable events", async ({
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "No events scheduled" }),
+    page.getByRole("heading", { name: "January 2027", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Add event", exact: true }),
@@ -118,7 +118,7 @@ test("public readers and signed-in admin share durable events", async ({
   ).toBeVisible();
   await viewer.close();
 });
-test("readable layouts across required widths and real month navigation", async ({
+test("readable layouts and navigation confined to January 2027", async ({
   page,
 }) => {
   for (const width of [320, 360, 375, 390, 430, 768, 1440]) {
@@ -138,12 +138,44 @@ test("readable layouts across required widths and real month navigation", async 
     });
   }
   await page.setViewportSize({ width: 375, height: 812 });
+  await expect(
+    page.getByRole("heading", { name: "January 2027", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveAttribute(
+    "min",
+    "2027-01-01",
+  );
+  await expect(page.getByLabel("Date", { exact: true })).toHaveAttribute(
+    "max",
+    "2027-01-31",
+  );
+  await expect(
+    page.getByRole("button", { name: "Previous week", exact: true }),
+  ).toBeDisabled();
   await page.getByLabel("Date", { exact: true }).fill("2027-02-01");
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-31",
+  );
+  await expect(
+    page.getByRole("button", { name: "Next week", exact: true }),
+  ).toBeDisabled();
   await page
     .getByRole("navigation", { name: "Calendar view" })
     .getByRole("button", { name: "Month", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "February 2027", exact: true }),
+    page.getByRole("heading", { name: "January 2027", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Calendar view" })
+    .getByRole("button", { name: "Week", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Jan 25-31" })).toBeVisible();
+  await page.getByRole("button", { name: "January 2027", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "January 2027", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-01",
+  );
 });

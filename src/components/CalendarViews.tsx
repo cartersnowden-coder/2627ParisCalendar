@@ -8,6 +8,7 @@ import {
 } from "date-fns";
 import type { CalendarEvent, Stream } from "../types";
 import { assignOverlapLanes } from "../utils/overlap";
+import { TRIP_START, tripDates } from "../utils/trip";
 import {
   eventLocalDate,
   formatCentralSecondary,
@@ -56,7 +57,7 @@ export function TodayView({
     <section className="today-view" aria-label="Selected day agenda">
       <header className="view-heading">
         <div>
-          <p className="view-kicker">Today in the trip</p>
+          <p className="view-kicker">Day in the trip</p>
           <h1>
             {dayEvents[0]
               ? formatLongDate(dayEvents[0].startAt, dayEvents[0].timeZone)
@@ -141,9 +142,7 @@ export function WeekView({
   showCentral,
   onEventClick,
 }: ViewProps & { days?: number }) {
-  const dates = Array.from({ length: 7 }, (_, index) =>
-    format(addDays(parseISO(selectedDate), index), "yyyy-MM-dd"),
-  );
+  const dates = tripDates(selectedDate, 7);
   const weekLabel = `${format(parseISO(dates[0]), "MMM d")}-${format(parseISO(dates[6]), "d")}`;
   const startMinute = 7 * 60;
   const endMinute = 23 * 60;
@@ -246,9 +245,7 @@ export function WeekView({
 }
 
 export function ThreeDayView(props: ViewProps) {
-  const dates = Array.from({ length: 3 }, (_, index) =>
-    format(addDays(parseISO(props.selectedDate), index), "yyyy-MM-dd"),
-  );
+  const dates = tripDates(props.selectedDate, 3);
   return (
     <section className="three-day-view" aria-label="Three day calendar">
       <header className="view-heading">
@@ -296,7 +293,7 @@ export function MonthView({
   onEventClick,
   onDayClick,
 }: ViewProps) {
-  const monthStart = startOfMonth(parseISO(selectedDate));
+  const monthStart = startOfMonth(parseISO(TRIP_START));
   const firstDayIndex = Number(format(monthStart, "i")) % 7;
   const cells: Array<string | null> = Array(firstDayIndex).fill(null);
   for (let day = 1; day <= getDaysInMonth(monthStart); day += 1)

@@ -13,7 +13,7 @@ import {
 import { useEffect, useMemo, useState, useRef } from "react";
 import { defaultStreams } from "./defaults";
 import { addDays, format, parseISO } from "date-fns";
-import { fromZonedTime, formatInTimeZone } from "date-fns-tz";
+import { fromZonedTime } from "date-fns-tz";
 import { loadCalendar, saveCalendar, logout } from "./api";
 import { type CalendarState, type Snapshot } from "./shared";
 import AdminAccess from "./components/AdminAccess";
@@ -32,6 +32,7 @@ import type { CalendarEvent, CalendarView } from "./types";
 
 import { eventLocalDate } from "./utils/time";
 import { deleteStreamSafely } from "./utils/streams";
+import { TRIP_START, TRIP_END, tripDate, tripDates } from "./utils/trip";
 
 const blankEvent = (date: string): CalendarEvent => ({
   id: crypto.randomUUID(),
@@ -103,10 +104,8 @@ export default function App() {
   };
   const apply = (change: Partial<CalendarState>) =>
     persist({ ...snapshot!.data, ...change });
-  const [view, setView] = useState<CalendarView>("today");
-  const [selectedDate, setSelectedDate] = useState(() =>
-    formatInTimeZone(new Date(), "Europe/Paris", "yyyy-MM-dd"),
-  );
+  const [view, setView] = useState<CalendarView>("month");
+  const [selectedDate, setSelectedDate] = useState(TRIP_START);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
     null,
   );
@@ -147,8 +146,9 @@ export default function App() {
     const timer = setTimeout(() => setStatusMessage(""), 5000);
     return () => clearTimeout(timer);
   }, [statusMessage]);
-  const dates = Array.from({ length: 7 }, (_, i) =>
-    format(addDays(parseISO(selectedDate), i - 3), "yyyy-MM-dd"),
+  const dates = tripDates(
+    format(addDays(parseISO(selectedDate), -3), "yyyy-MM-dd"),
+    7,
   );
   useEffect(() => {
     document.title =
@@ -173,7 +173,13 @@ export default function App() {
         const matchesStream =
           activeStreams.length === 0 ||
           event.streamIds.some((id) => activeStreams.includes(id));
-        return matchesQuery && matchesStream;
+        const date = eventLocalDate(event);
+        return (
+          date >= TRIP_START &&
+          date <= TRIP_END &&
+          matchesQuery &&
+          matchesStream
+        );
       }),
     [events, search, activeStreams],
   );
@@ -212,7 +218,7 @@ export default function App() {
     setSheetMode("edit");
   };
   const dayClick = (date: string) => {
-    setSelectedDate(date);
+    setSelectedDate(tripDate(date));
     setView("today");
   };
   const deleteStream = async (id: string, replacementId?: string) => {
@@ -349,7 +355,9 @@ export default function App() {
                   )}
                   {item === "three-day"
                     ? "3-Day"
-                    : item[0].toUpperCase() + item.slice(1)}
+                    : item === "today"
+                      ? "Day"
+                      : item[0].toUpperCase() + item.slice(1)}
                 </button>
               ),
             )}
@@ -444,7 +452,9 @@ export default function App() {
                   >
                     {item === "three-day"
                       ? "3-Day"
-                      : item[0].toUpperCase() + item.slice(1)}
+                      : item === "today"
+                        ? "Day"
+                        : item[0].toUpperCase() + item.slice(1)}
                   </button>
                 ))}
               </nav>
@@ -487,9 +497,15 @@ export default function App() {
                 <button
                   onClick={() =>
                     setSelectedDate(
-                      format(addDays(parseISO(selectedDate), -7), "yyyy-MM-dd"),
+                      tripDate(
+                        format(
+                          addDays(parseISO(selectedDate), -7),
+                          "yyyy-MM-dd",
+                        ),
+                      ),
                     )
                   }
+                  disabled={selectedDate === TRIP_START}
                 >
                   Previous week
                 </button>
@@ -497,31 +513,35 @@ export default function App() {
                   Date
                   <input
                     type="date"
+                    min={TRIP_START}
+                    max={TRIP_END}
                     value={selectedDate}
                     onChange={(e) =>
-                      e.target.value && setSelectedDate(e.target.value)
+                      e.target.value &&
+                      setSelectedDate(tripDate(e.target.value))
                     }
                   />
                 </label>
                 <button
-                  onClick={() =>
-                    setSelectedDate(
-                      formatInTimeZone(
-                        new Date(),
-                        "Europe/Paris",
-                        "yyyy-MM-dd",
-                      ),
-                    )
-                  }
+                  onClick={() => {
+                    setSelectedDate(TRIP_START);
+                    setView("month");
+                  }}
                 >
-                  Today
+                  January 2027
                 </button>
                 <button
                   onClick={() =>
                     setSelectedDate(
-                      format(addDays(parseISO(selectedDate), 7), "yyyy-MM-dd"),
+                      tripDate(
+                        format(
+                          addDays(parseISO(selectedDate), 7),
+                          "yyyy-MM-dd",
+                        ),
+                      ),
                     )
                   }
+                  disabled={selectedDate === TRIP_END}
                 >
                   Next week
                 </button>
@@ -574,13 +594,13 @@ export default function App() {
           onClick={() => setView("today")}
         >
           <List />
-          <span>Today</span>
+          <span>Day</span>
         </button>
         <button
           className={
             ["three-day", "week", "month"].includes(view) ? "is-active" : ""
           }
-          onClick={() => setView("week")}
+          onClick={() => setView("month")}
         >
           <CalendarBlank />
           <span>Calendar</span>
