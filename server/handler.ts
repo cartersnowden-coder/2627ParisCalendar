@@ -10,9 +10,9 @@ export interface Config {
 }
 export function configuration(): Config {
   return {
-    origin: process.env.APP_ORIGIN || "",
-    username: process.env.ADMIN_USERNAME || "",
-    passwordHash: process.env.ADMIN_PASSWORD_HASH || "",
+    origin: (process.env.APP_ORIGIN || "").trim(),
+    username: (process.env.ADMIN_USERNAME || "").trim(),
+    passwordHash: (process.env.ADMIN_PASSWORD_HASH || "").trim(),
     production: process.env.NODE_ENV === "production",
   };
 }
@@ -29,14 +29,17 @@ export function createHandler(database: () => Database, config: () => Config) {
       new Response(JSON.stringify(body), { status, headers });
     try {
       const c = config();
-      if (
-        !c.origin ||
-        !c.username ||
-        !/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(c.passwordHash)
-      )
+      const setupIssues: string[] = [];
+      if (!c.origin) setupIssues.push("APP_ORIGIN is missing");
+      if (!c.username) setupIssues.push("ADMIN_USERNAME is missing");
+      if (!c.passwordHash) setupIssues.push("ADMIN_PASSWORD_HASH is missing");
+      else if (!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(c.passwordHash))
+        setupIssues.push(
+          "ADMIN_PASSWORD_HASH is malformed; use the complete generated scrypt: line",
+        );
+      if (setupIssues.length)
         return reply(503, {
-          error:
-            "Calendar setup is incomplete. Configure the database, application origin, and admin credentials.",
+          error: `Calendar setup is incomplete: ${setupIssues.join("; ")}. Update the Production environment settings and redeploy.`,
         });
       if (c.production && new URL(c.origin).protocol !== "https:")
         return reply(503, {

@@ -1,9 +1,17 @@
 // @vitest-environment node
-import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
+import {
+  beforeAll,
+  beforeEach,
+  afterAll,
+  describe,
+  it,
+  expect,
+  vi,
+} from "vitest";
 import { PGlite } from "@electric-sql/pglite";
-import { createHandler, type Config } from "./handler";
-import { hashPassword } from "./auth";
-import { initialize } from "./database";
+import { createHandler, configuration, type Config } from "./handler.js";
+import { hashPassword } from "./auth.js";
+import { initialize } from "./database.js";
 let db: PGlite, config: Config, handle: ReturnType<typeof createHandler>;
 const origin = "http://127.0.0.1:5174";
 const password = "integration-test-only-password";
@@ -265,5 +273,42 @@ describe("shared calendar API", () => {
   });
   it("reports malformed JSON without returning success", async () => {
     expect((await call("login", "POST", "{broken")).status).toBe(400);
+  });
+});
+
+describe("configuration diagnostics", () => {
+  it("trims copied whitespace from deployment settings", () => {
+    vi.stubEnv("APP_ORIGIN", " https://calendar.example ");
+    vi.stubEnv("ADMIN_USERNAME", " admin ");
+    vi.stubEnv("ADMIN_PASSWORD_HASH", " scrypt:fixture\n");
+    try {
+      expect(configuration()).toMatchObject({
+        origin: "https://calendar.example",
+        username: "admin",
+        passwordHash: "scrypt:fixture",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+  it("names malformed settings without exposing their values", async () => {
+    const handler = createHandler(
+      () => {
+        throw new Error("Database must not be accessed before config passes");
+      },
+      () => ({
+        origin: "https://calendar.example",
+        username: "admin",
+        passwordHash: "private-invalid-value",
+        production: true,
+      }),
+    );
+    const response = await handler(
+      new Request("https://calendar.example/api/calendar"),
+    );
+    expect(response.status).toBe(503);
+    const result = await response.json();
+    expect(result.error).toContain("ADMIN_PASSWORD_HASH is malformed");
+    expect(result.error).not.toContain("private-invalid-value");
   });
 });

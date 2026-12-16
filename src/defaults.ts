@@ -1,4 +1,4 @@
-import type { Stream, EmergencySection } from "./types";
+import type { Stream, EmergencySection } from "./types.js";
 
 export const defaultStreams: Stream[] = [
   {
