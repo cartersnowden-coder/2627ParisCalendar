@@ -309,6 +309,8 @@ describe("configuration diagnostics", () => {
     expect(response.status).toBe(503);
     const result = await response.json();
     expect(result.error).toContain("ADMIN_PASSWORD_HASH is malformed");
+    expect(result.error).toContain("21 characters received; expected 168");
+    expect(result.error).toContain("scrypt prefix missing");
     expect(result.error).not.toContain("private-invalid-value");
   });
 });

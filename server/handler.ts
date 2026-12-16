@@ -33,10 +33,19 @@ export function createHandler(database: () => Database, config: () => Config) {
       if (!c.origin) setupIssues.push("APP_ORIGIN is missing");
       if (!c.username) setupIssues.push("ADMIN_USERNAME is missing");
       if (!c.passwordHash) setupIssues.push("ADMIN_PASSWORD_HASH is missing");
-      else if (!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(c.passwordHash))
+      else if (!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(c.passwordHash)) {
+        const parts = c.passwordHash.split(":");
+        const checks = [
+          `${c.passwordHash.length} characters received; expected 168`,
+          `scrypt prefix ${parts[0] === "scrypt" ? "present" : "missing"}`,
+          `salt format ${/^[a-f0-9]{32}$/.test(parts[1] || "") ? "valid" : "invalid"}`,
+          `hash format ${/^[a-f0-9]{128}$/.test(parts[2] || "") ? "valid" : "invalid"}`,
+          `${parts.length} colon-separated parts; expected 3`,
+        ];
         setupIssues.push(
-          "ADMIN_PASSWORD_HASH is malformed; use the complete generated scrypt: line",
+          `ADMIN_PASSWORD_HASH is malformed (${checks.join("; ")}); use the complete generated scrypt: line`,
         );
+      }
       if (setupIssues.length)
         return reply(503, {
           error: `Calendar setup is incomplete: ${setupIssues.join("; ")}. Update the Production environment settings and redeploy.`,
