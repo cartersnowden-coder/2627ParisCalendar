@@ -26,6 +26,47 @@ test("public readers and signed-in admin share durable events", async ({
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Add event", exact: true }).click();
+  for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dialog = page.getByRole("dialog", { name: "Event editor" });
+    const layout = await dialog.evaluate((element) => {
+      const panel = element.querySelector(".event-sheet")!;
+      const rect = panel.getBoundingClientRect();
+      const form = panel.querySelector("form")!;
+      const formRect = form.getBoundingClientRect();
+      const style = getComputedStyle(form);
+      const overflow = [
+        ...form.querySelectorAll("input, select, textarea, fieldset, button"),
+      ]
+        .filter((node) => {
+          const bounds = node.getBoundingClientRect();
+          return (
+            bounds.left < formRect.left + parseFloat(style.paddingLeft) - 1 ||
+            bounds.right > formRect.right - parseFloat(style.paddingRight) + 1
+          );
+        })
+        .map((node) => node.tagName);
+      return {
+        left: rect.left,
+        right: rect.right,
+        width: innerWidth,
+        overflow,
+        scrollWidth: panel.scrollWidth,
+        clientWidth: panel.clientWidth,
+      };
+    });
+    expect(layout.left).toBeGreaterThanOrEqual(0);
+    expect(layout.right).toBeLessThanOrEqual(layout.width);
+    expect(layout.overflow).toEqual([]);
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
+    await page
+      .getByRole("button", { name: "Save event", exact: true })
+      .scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: `.local/screenshots/event-editor-${width}.png`,
+    });
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Save event", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Title: Enter an event title",
