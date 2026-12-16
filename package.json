@@ -1,29 +1,42 @@
 {
   "name": "sse-global-games-calendar",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run typecheck && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false && tsc -p tsconfig.server.json",
+    "password:hash": "node scripts/password.mjs",
+    "test:browser": "playwright test",
+    "setup:local": "node scripts/setup-local.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.0.4",
     "jsdom": "^27.1.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "vitest": "^4.0.6"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
