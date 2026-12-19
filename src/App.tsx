@@ -357,8 +357,8 @@ export default function App() {
         <div className="brand-lockup">
           <img src="/brand/les-spurs-white.png" alt="Les Spurs 2027" />
           <div>
-            <span>Global Games · Paris 2027</span>
-            <strong>Operations calendar</strong>
+            <span>Paris, France</span>
+            <strong>2027 Global Games Calendar</strong>
           </div>
         </div>
         <div className="trip-clocks">
