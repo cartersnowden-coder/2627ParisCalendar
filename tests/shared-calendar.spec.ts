@@ -184,3 +184,40 @@ test("readable layouts and navigation confined to January 2027", async ({
     "2027-01-10",
   );
 });
+
+test("only admins can start a draft by double-clicking an open Week slot", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/");
+  await expect(page.locator(".week-day-canvas")).toHaveCount(7);
+  await expect(page.locator(".open-slot")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Admin sign-in", exact: true })
+    .click();
+  await page.getByLabel("Username", { exact: true }).fill("browser-test-admin");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("browser-test-only-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const day = page.locator(".week-day").nth(2);
+  const target = day.getByTitle(
+    "Double-click to add an event at 11:15 AM Paris time",
+    { exact: true },
+  );
+  const editor = page.getByRole("dialog", { name: "Event editor" });
+  for (const density of ["comfortable", "compact"]) {
+    await page.getByLabel("Calendar spacing").selectOption(density);
+    await target.click();
+    await expect(editor).toHaveCount(0);
+    await target.dblclick();
+    await expect(editor.getByLabel("Starts", { exact: true })).toHaveValue(
+      "2027-01-12T11:15",
+    );
+    await expect(editor.getByLabel("Ends", { exact: true })).toHaveValue(
+      "2027-01-12T12:15",
+    );
+    await editor.getByLabel("Close event").click();
+  }
+});

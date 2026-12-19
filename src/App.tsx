@@ -52,11 +52,16 @@ import {
   tripWeekDates,
 } from "./utils/trip";
 
-const blankEvent = (date: string): CalendarEvent => ({
+function parisTime(date: string, minutes: number) {
+  const midnight = fromZonedTime(date + "T00:00", "Europe/Paris");
+  return new Date(midnight.getTime() + minutes * 60000).toISOString();
+}
+
+const blankEvent = (date: string, start = 540, end = 600): CalendarEvent => ({
   id: crypto.randomUUID(),
   title: "",
-  startAt: fromZonedTime(date + "T09:00", "Europe/Paris").toISOString(),
-  endAt: fromZonedTime(date + "T10:00", "Europe/Paris").toISOString(),
+  startAt: parisTime(date, start),
+  endAt: parisTime(date, end),
   timeZone: "Europe/Paris",
   city: "Paris",
   allDay: false,
@@ -305,8 +310,8 @@ export default function App() {
     await apply({ events: events.filter((e) => e.id !== id) });
     setSelectedEvent(null);
   };
-  const addEvent = () => {
-    const event = blankEvent(selectedDate);
+  const addEvent = (date = selectedDate, start?: number, end?: number) => {
+    const event = blankEvent(date, start, end);
     event.streamIds = streams.some((s) => s.id === "staff")
       ? ["staff"]
       : streams
@@ -732,7 +737,13 @@ export default function App() {
 
           {view === "today" && <TodayView {...viewProps} />}
           {view === "three-day" && <ThreeDayView {...viewProps} />}
-          {view === "week" && <WeekView {...viewProps} />}
+          {view === "week" && (
+            <WeekView
+              {...viewProps}
+              allEvents={events}
+              onCreate={role === "Admin" && !saving ? addEvent : undefined}
+            />
+          )}
           {view === "month" && <MonthView {...viewProps} />}
           {view === "emergency" && (
             <EmergencyPage
@@ -800,7 +811,7 @@ export default function App() {
         <button
           className="fab"
           disabled={!snapshot || saving}
-          onClick={addEvent}
+          onClick={() => addEvent()}
           aria-label="Add event"
         >
           <Plus size={26} weight="bold" />

@@ -688,3 +688,28 @@ body,
     padding-right: max(8px, env(safe-area-inset-right, 0px));
   }
 }
+
+/* The booking targets sit below event cards, including their readability padding. */
+.open-slot {
+  position: absolute;
+  inset-inline: 0;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+.open-slot span {
+  display: none;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .open-slot:hover {
+    background: #e2edff;
+    box-shadow: inset 3px 0 var(--blue);
+  }
+  .open-slot:hover span {
+    display: block;
+    padding-inline: 8px;
+    font: 650 12px/15px var(--ui-font);
+    color: #143f9e;
+  }
+}

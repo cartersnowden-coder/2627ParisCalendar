@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { busyWindows, openSlots } from "../utils/openSlots";
 import { CalendarBlank, CaretRight, MapPin } from "@phosphor-icons/react";
 import {
   addDays,
@@ -201,6 +203,8 @@ export function TodayView({
 
 export function WeekView({
   events,
+  allEvents,
+  onCreate,
   streams,
   selectedDate,
   showCentral,
@@ -208,7 +212,14 @@ export function WeekView({
   onEventClick,
   onDayClick,
   now = new Date().toISOString(),
-}: ViewProps) {
+}: ViewProps & {
+  allEvents: CalendarEvent[];
+  onCreate?: (date: string, start: number, end: number) => void;
+}) {
+  const busy = useMemo(
+    () => (onCreate ? busyWindows(allEvents) : []),
+    [allEvents, Boolean(onCreate)],
+  );
   const dates = tripWeekDates(selectedDate);
   const weekEvents = events.filter((event) =>
     dates.includes(eventLocalDate(event)),
@@ -363,6 +374,33 @@ export function WeekView({
                     style={{ top: (hour * 60 - startMinute) * pixelsPerMinute }}
                   />
                 ))}
+                {onCreate &&
+                  date >= TRIP_START &&
+                  date <= TRIP_END &&
+                  openSlots(date, startMinute, endMinute, busy).map(
+                    ({ start, end, height }) => {
+                      const time =
+                        (Math.floor(start / 60) % 12 || 12) +
+                        ":" +
+                        String(start % 60).padStart(2, "0") +
+                        (start < 720 ? " AM" : " PM");
+                      return (
+                        <div
+                          key={start}
+                          className="open-slot"
+                          aria-hidden="true"
+                          title={`Double-click to add an event at ${time} Paris time`}
+                          style={{
+                            top: (start - startMinute) * pixelsPerMinute,
+                            height: height * pixelsPerMinute,
+                          }}
+                          onDoubleClick={() => onCreate(date, start, end)}
+                        >
+                          <span>+ {time}</span>
+                        </div>
+                      );
+                    },
+                  )}
                 {date === parisDate &&
                   nowMinute >= startMinute &&
                   nowMinute < endMinute && (
