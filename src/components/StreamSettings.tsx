@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import type { CalendarEvent, Stream } from "../types";
+import { defaultStreams } from "../defaults";
 import { countStreamEvents } from "../utils/streams";
 
 interface Props {
@@ -19,16 +20,7 @@ interface Props {
   onClose: () => void;
 }
 
-const palette = [
-  "#7A4E9D",
-  "#247BA0",
-  "#4B6B58",
-  "#A64B2A",
-  "#C07A12",
-  "#3E5AA9",
-  "#9B335F",
-  "#55606A",
-];
+const palette = defaultStreams.map(({ color }) => color);
 
 export default function StreamSettings({
   streams,

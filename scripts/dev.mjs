@@ -12,7 +12,7 @@ const children = [
       "--host",
       "127.0.0.1",
       "--port",
-      "5174",
+      process.env.CALENDAR_PORT || "5174",
       "--strictPort",
     ],
     { stdio: "inherit" },

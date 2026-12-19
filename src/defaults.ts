@@ -4,7 +4,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "team",
     name: "Team and Basketball Operations",
-    color: "#7A4E9D",
+    color: "#A855F7",
     icon: "basketball",
     active: true,
     sortOrder: 0,
@@ -12,7 +12,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "travel",
     name: "Travel and Transportation",
-    color: "#247BA0",
+    color: "#0EA5E9",
     icon: "airplane",
     active: true,
     sortOrder: 1,
@@ -20,7 +20,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "staff",
     name: "Staff Operations",
-    color: "#4B6B58",
+    color: "#10B981",
     icon: "users",
     active: true,
     sortOrder: 2,
@@ -28,7 +28,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "partners",
     name: "Corporate Partnerships and VIP",
-    color: "#A64B2A",
+    color: "#F97316",
     icon: "handshake",
     active: true,
     sortOrder: 3,
@@ -36,7 +36,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "community",
     name: "Community Impact",
-    color: "#C07A12",
+    color: "#F5B800",
     icon: "heart",
     active: true,
     sortOrder: 4,
@@ -44,7 +44,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "media",
     name: "Media, Content, and Communications",
-    color: "#3E5AA9",
+    color: "#4F6EF7",
     icon: "camera",
     active: true,
     sortOrder: 5,
@@ -52,7 +52,7 @@ export const defaultStreams: Stream[] = [
   {
     id: "entertainment",
     name: "Entertainment and Game Presentation",
-    color: "#9B335F",
+    color: "#EC4899",
     icon: "microphone",
     active: true,
     sortOrder: 6,
@@ -60,12 +60,34 @@ export const defaultStreams: Stream[] = [
   {
     id: "security",
     name: "Security, Medical, and Facilities",
-    color: "#55606A",
+    color: "#647D96",
     icon: "shield",
     active: true,
     sortOrder: 7,
   },
 ];
+
+// Refresh the original palette on existing calendars without replacing custom colors.
+const originalStreamColors: Record<string, string> = {
+  team: "#7A4E9D",
+  travel: "#247BA0",
+  staff: "#4B6B58",
+  partners: "#A64B2A",
+  community: "#C07A12",
+  media: "#3E5AA9",
+  entertainment: "#9B335F",
+  security: "#55606A",
+};
+
+export function refreshDefaultStreamColors(streams: Stream[]): Stream[] {
+  return streams.map((stream) => {
+    const updated = defaultStreams.find(({ id }) => id === stream.id);
+    return updated &&
+      stream.color.toUpperCase() === originalStreamColors[stream.id]
+      ? { ...stream, color: updated.color }
+      : stream;
+  });
+}
 
 export const defaultEmergencySections: EmergencySection[] = [
   {

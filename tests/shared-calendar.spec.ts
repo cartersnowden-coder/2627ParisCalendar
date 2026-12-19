@@ -5,7 +5,7 @@ test("public readers and signed-in admin share durable events", async ({
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "January 2027", exact: true }),
+    page.getByRole("heading", { name: "Friday, Jan 1", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Add event", exact: true }),
@@ -138,8 +138,9 @@ test("readable layouts and navigation confined to January 2027", async ({
     });
   }
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("today");
   await expect(
-    page.getByRole("heading", { name: "January 2027", exact: true }),
+    page.getByRole("heading", { name: "Friday, Jan 1", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Date", { exact: true })).toHaveAttribute(
     "min",
@@ -150,32 +151,26 @@ test("readable layouts and navigation confined to January 2027", async ({
     "2027-01-31",
   );
   await expect(
-    page.getByRole("button", { name: "Previous week", exact: true }),
+    page.getByRole("button", { name: "Previous day", exact: true }),
   ).toBeDisabled();
   await page.getByLabel("Date", { exact: true }).fill("2027-02-01");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
     "2027-01-31",
   );
   await expect(
-    page.getByRole("button", { name: "Next week", exact: true }),
+    page.getByRole("button", { name: "Next day", exact: true }),
   ).toBeDisabled();
-  await page
-    .getByRole("navigation", { name: "Calendar view" })
-    .getByRole("button", { name: "Month", exact: true })
-    .click();
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("month");
   await expect(
     page.getByRole("heading", { name: "January 2027", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Calendar view" })
-    .getByRole("button", { name: "Week", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { name: "Jan 25-31" })).toBeVisible();
-  await page.getByRole("button", { name: "January 2027", exact: true }).click();
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("week");
+  await expect(page.getByRole("heading", { name: "Jan 25–31" })).toBeVisible();
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("month");
   await expect(
     page.getByRole("heading", { name: "January 2027", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
-    "2027-01-01",
+    "2027-01-31",
   );
 });

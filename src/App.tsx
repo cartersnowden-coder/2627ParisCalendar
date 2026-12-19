@@ -1,4 +1,8 @@
 import {
+  CaretLeft,
+  CaretRight,
+  Export,
+  X,
   CalendarBlank,
   CalendarDots,
   ClockCounterClockwise,
@@ -17,6 +21,8 @@ import { fromZonedTime } from "date-fns-tz";
 import { loadCalendar, saveCalendar, logout } from "./api";
 import { type CalendarState, type Snapshot } from "./shared";
 import AdminAccess from "./components/AdminAccess";
+import HomeScreenGuide from "./components/HomeScreenGuide";
+import { readPreferences, savePreferences } from "./preferences";
 import {
   MonthView,
   ThreeDayView,
@@ -51,6 +57,9 @@ const blankEvent = (date: string): CalendarEvent => ({
 });
 
 export default function App() {
+  const [preferences] = useState(readPreferences);
+  const [showHomeScreenGuide, setShowHomeScreenGuide] = useState(false);
+  const [density, setDensity] = useState(preferences.density);
   const sequence = useRef(0);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -104,18 +113,35 @@ export default function App() {
   };
   const apply = (change: Partial<CalendarState>) =>
     persist({ ...snapshot!.data, ...change });
-  const [view, setView] = useState<CalendarView>("month");
-  const [selectedDate, setSelectedDate] = useState(TRIP_START);
+  const [view, setView] = useState<CalendarView>(preferences.view);
+  const [selectedDate, setSelectedDate] = useState(preferences.selectedDate);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
     null,
   );
   const [sheetMode, setSheetMode] = useState<"view" | "edit">("view");
 
-  const [search, setSearch] = useState("");
-  const [activeStreams, setActiveStreams] = useState<string[]>([]);
+  const [search, setSearch] = useState(preferences.search);
+  const [activeStreams, setActiveStreams] = useState<string[]>(
+    preferences.activeStreams,
+  );
   const [showFilters, setShowFilters] = useState(false);
+  const filterPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showFilters) filterPanel.current?.scrollIntoView({ block: "nearest" });
+  }, [showFilters]);
   const [showSettings, setShowSettings] = useState(false);
-  const [showCentral, setShowCentral] = useState(false);
+  const [showCentral, setShowCentral] = useState(preferences.showCentral);
+  useEffect(() => {
+    if (view !== "emergency")
+      savePreferences({
+        view,
+        selectedDate,
+        activeStreams,
+        search,
+        showCentral,
+        density,
+      });
+  }, [view, selectedDate, activeStreams, search, showCentral, density]);
 
   useEffect(() => {
     void refresh();
@@ -146,10 +172,6 @@ export default function App() {
     const timer = setTimeout(() => setStatusMessage(""), 5000);
     return () => clearTimeout(timer);
   }, [statusMessage]);
-  const dates = tripDates(
-    format(addDays(parseISO(selectedDate), -3), "yyyy-MM-dd"),
-    7,
-  );
   useEffect(() => {
     document.title =
       view === "emergency"
@@ -171,7 +193,9 @@ export default function App() {
             event.transportationNotes,
           ].some((value) => value?.toLowerCase().includes(query));
         const matchesStream =
-          activeStreams.length === 0 ||
+          activeStreams.filter((id) =>
+            streams.some((stream) => stream.id === id),
+          ).length === 0 ||
           event.streamIds.some((id) => activeStreams.includes(id));
         const date = eventLocalDate(event);
         return (
@@ -181,13 +205,54 @@ export default function App() {
           matchesStream
         );
       }),
-    [events, search, activeStreams],
+    [events, streams, search, activeStreams],
   );
 
   const visibleStreams = streams
     .filter((stream) => stream.active)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  const activeFilterCount = activeStreams.length + (search ? 1 : 0);
+  const selectedStreamIds = activeStreams.filter((id) =>
+    streams.some((stream) => stream.id === id),
+  );
+  const activeFilterCount = selectedStreamIds.length + (search.trim() ? 1 : 0);
+  const clearFilters = () => {
+    setActiveStreams([]);
+    setSearch("");
+  };
+  const rangeDates = tripDates(
+    selectedDate,
+    view === "week" ? 7 : view === "three-day" ? 3 : 1,
+  );
+  const rangeStart = rangeDates[0];
+  const rangeEnd = rangeDates[rangeDates.length - 1];
+  const rangeLabel =
+    view === "month"
+      ? "January 2027"
+      : view === "today"
+        ? format(parseISO(selectedDate), "EEEE, MMM d")
+        : `${format(parseISO(rangeStart), "MMM d")}–${format(parseISO(rangeEnd), "d")}`;
+  const navigationUnit =
+    view === "today"
+      ? "day"
+      : view === "three-day"
+        ? "3 days"
+        : view === "month"
+          ? "month"
+          : "week";
+  const navigate = (direction: number) => {
+    const days = view === "today" ? 1 : view === "three-day" ? 3 : 7;
+    setSelectedDate(
+      tripDate(
+        format(addDays(parseISO(selectedDate), direction * days), "yyyy-MM-dd"),
+      ),
+    );
+  };
+  const resultCount = filteredEvents.filter(
+    (event) =>
+      view === "month" ||
+      (eventLocalDate(event) >= rangeStart &&
+        eventLocalDate(event) <= rangeEnd),
+  ).length;
 
   const openEvent = (event: CalendarEvent) => {
     setSelectedEvent(event);
@@ -240,12 +305,16 @@ export default function App() {
     streams,
     selectedDate,
     showCentral,
+    density,
     onEventClick: openEvent,
     onDayClick: dayClick,
   };
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#calendar-content">
+        Skip to calendar
+      </a>
       <header className="brand-header">
         <div className="brand-lockup">
           <img src="/brand/les-spurs-white.png" alt="Les Spurs 2027" />
@@ -255,6 +324,14 @@ export default function App() {
           </div>
         </div>
         <div className="header-actions">
+          <button
+            className="header-icon home-screen-button"
+            aria-label="Save to Home Screen"
+            onClick={() => setShowHomeScreenGuide(true)}
+          >
+            <Export size={22} />
+            <span>Save to Home Screen</span>
+          </button>
           {role === "Admin" ? (
             <button
               className="secondary-button"
@@ -298,8 +375,8 @@ export default function App() {
         <span>
           {role === "Admin"
             ? "Admin editing enabled"
-            : "Read-only · Admin sign-in required to edit"}{" "}
-          · Event-local times
+            : "View access · Admin sign-in to edit"}{" "}
+          · Times are local to each event
         </span>
       </div>
       {(loadError || saveError) && (
@@ -356,19 +433,19 @@ export default function App() {
                   {item === "three-day"
                     ? "3-Day"
                     : item === "today"
-                      ? "Day"
+                      ? "Agenda"
                       : item[0].toUpperCase() + item.slice(1)}
                 </button>
               ),
             )}
           </div>
           <div className="sidebar-section">
-            <h2>Streams</h2>
+            <h2>Categories</h2>
             <button
               className={activeStreams.length === 0 ? "is-active" : ""}
               onClick={() => setActiveStreams([])}
             >
-              All streams
+              All categories
             </button>
             {visibleStreams.map((stream) => (
               <button
@@ -380,6 +457,7 @@ export default function App() {
                       : [...current, stream.id],
                   )
                 }
+                aria-pressed={activeStreams.includes(stream.id)}
                 className={activeStreams.includes(stream.id) ? "is-active" : ""}
               >
                 <span
@@ -399,7 +477,7 @@ export default function App() {
           </button>
         </aside>
 
-        <section className="calendar-main">
+        <section className="calendar-main" id="calendar-content" tabIndex={-1}>
           {view !== "emergency" && (
             <>
               <div className="mobile-toolbar">
@@ -417,7 +495,7 @@ export default function App() {
                     checked={showCentral}
                     onChange={(e) => setShowCentral(e.target.checked)}
                   />
-                  Show CT
+                  Also show CT
                 </label>
               </div>
 
@@ -427,6 +505,7 @@ export default function App() {
                   <input
                     type="search"
                     placeholder="Search events, owners, locations"
+                    aria-label="Search events, owners, locations"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -437,44 +516,27 @@ export default function App() {
                     checked={showCentral}
                     onChange={(e) => setShowCentral(e.target.checked)}
                   />
-                  Show CT secondarily
+                  Also show Central Time
                 </label>
               </div>
 
-              <nav className="mobile-view-tabs" aria-label="Calendar view">
-                {(
-                  ["today", "three-day", "week", "month"] as CalendarView[]
-                ).map((item) => (
-                  <button
-                    key={item}
-                    className={view === item ? "is-active" : ""}
-                    onClick={() => setView(item)}
-                  >
-                    {item === "three-day"
-                      ? "3-Day"
-                      : item === "today"
-                        ? "Day"
-                        : item[0].toUpperCase() + item.slice(1)}
-                  </button>
-                ))}
-              </nav>
-
               {showFilters && (
-                <div className="mobile-filters">
+                <div className="mobile-filters" ref={filterPanel}>
                   <div className="filter-heading">
-                    <strong>Filter streams</strong>
+                    <strong>Filter categories</strong>
                     <button
                       onClick={() => {
                         setActiveStreams([]);
                         setSearch("");
                       }}
                     >
-                      Clear all
+                      Clear filters
                     </button>
                   </div>
                   {visibleStreams.map((stream) => (
                     <button
                       key={stream.id}
+                      aria-pressed={activeStreams.includes(stream.id)}
                       className={
                         activeStreams.includes(stream.id) ? "is-active" : ""
                       }
@@ -493,82 +555,115 @@ export default function App() {
                 </div>
               )}
 
-              <div className="date-navigation">
-                <button
-                  onClick={() =>
-                    setSelectedDate(
-                      tripDate(
-                        format(
-                          addDays(parseISO(selectedDate), -7),
-                          "yyyy-MM-dd",
-                        ),
-                      ),
-                    )
-                  }
-                  disabled={selectedDate === TRIP_START}
-                >
-                  Previous week
-                </button>
-                <label>
-                  Date
-                  <input
-                    type="date"
-                    min={TRIP_START}
-                    max={TRIP_END}
-                    value={selectedDate}
-                    onChange={(e) =>
-                      e.target.value &&
-                      setSelectedDate(tripDate(e.target.value))
-                    }
-                  />
-                </label>
-                <button
-                  onClick={() => {
-                    setSelectedDate(TRIP_START);
-                    setView("month");
-                  }}
-                >
-                  January 2027
-                </button>
-                <button
-                  onClick={() =>
-                    setSelectedDate(
-                      tripDate(
-                        format(
-                          addDays(parseISO(selectedDate), 7),
-                          "yyyy-MM-dd",
-                        ),
-                      ),
-                    )
-                  }
-                  disabled={selectedDate === TRIP_END}
-                >
-                  Next week
-                </button>
-              </div>
-              <nav className="date-strip" aria-label="Browse dates">
-                {dates.map((date) => {
-                  const count = filteredEvents.filter(
-                    (event) => eventLocalDate(event) === date,
-                  ).length;
-                  return (
-                    <button
-                      key={date}
-                      className={selectedDate === date ? "is-active" : ""}
-                      onClick={() => setSelectedDate(date)}
+              <div className="calendar-toolbar">
+                <div className="range-navigation">
+                  <button
+                    className="toolbar-arrow"
+                    aria-label={`Previous ${navigationUnit}`}
+                    disabled={view === "month" || rangeStart === TRIP_START}
+                    onClick={() => navigate(-1)}
+                  >
+                    <CaretLeft size={20} />
+                  </button>
+                  <h1>{rangeLabel}</h1>
+                  <button
+                    className="toolbar-arrow"
+                    aria-label={`Next ${navigationUnit}`}
+                    disabled={view === "month" || rangeEnd === TRIP_END}
+                    onClick={() => navigate(1)}
+                  >
+                    <CaretRight size={20} />
+                  </button>
+                </div>
+                <div className="toolbar-options">
+                  <label className="date-picker">
+                    <span>Date</span>
+                    <input
+                      type="date"
+                      min={TRIP_START}
+                      max={TRIP_END}
+                      value={selectedDate}
+                      onChange={(e) =>
+                        e.target.value &&
+                        setSelectedDate(tripDate(e.target.value))
+                      }
+                    />
+                  </label>
+                  <label className="view-picker">
+                    <span>View</span>
+                    <select
+                      aria-label="Calendar view"
+                      value={view}
+                      onChange={(e) => setView(e.target.value as CalendarView)}
                     >
-                      <span>
-                        {new Date(`${date}T12:00:00`).toLocaleDateString(
-                          "en-US",
-                          { weekday: "short" },
-                        )}
-                      </span>
-                      <strong>{Number(date.slice(-2))}</strong>
-                      {count > 1 && <small>{count}</small>}
+                      <option value="today">Agenda</option>
+                      <option value="three-day">3-Day</option>
+                      <option value="week">Week</option>
+                      <option value="month">Month</option>
+                    </select>
+                  </label>
+                  {view === "week" && (
+                    <label className="density-picker">
+                      <span>Spacing</span>
+                      <select
+                        aria-label="Calendar spacing"
+                        value={density}
+                        onChange={(e) =>
+                          setDensity(e.target.value as typeof density)
+                        }
+                      >
+                        <option value="comfortable">Comfortable</option>
+                        <option value="compact">Compact</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </div>
+              <div className="calendar-summary">
+                <p role="status">
+                  {resultCount} {resultCount === 1 ? "event" : "events"}
+                  {activeFilterCount > 0 ? " matching filters" : ""}{" "}
+                  <span>· Event-local times (zone on each event)</span>
+                </p>
+                {activeFilterCount > 0 && (
+                  <button className="text-button" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
+              {activeFilterCount > 0 && (
+                <div className="active-filters" aria-label="Active filters">
+                  {search.trim() && (
+                    <button
+                      onClick={() => setSearch("")}
+                      aria-label={`Remove search filter ${search}`}
+                    >
+                      Search: {search}
+                      <X size={16} />
                     </button>
-                  );
-                })}
-              </nav>
+                  )}
+                  {streams
+                    .filter((stream) => selectedStreamIds.includes(stream.id))
+                    .map((stream) => (
+                      <button
+                        key={stream.id}
+                        onClick={() =>
+                          setActiveStreams((current) =>
+                            current.filter((id) => id !== stream.id),
+                          )
+                        }
+                        aria-label={`Remove ${stream.name} filter`}
+                      >
+                        <span
+                          className="filter-dot"
+                          style={{ backgroundColor: stream.color }}
+                        />
+                        {stream.name}
+                        <X size={16} />
+                      </button>
+                    ))}
+                </div>
+              )}
             </>
           )}
 
@@ -594,7 +689,7 @@ export default function App() {
           onClick={() => setView("today")}
         >
           <List />
-          <span>Day</span>
+          <span>Agenda</span>
         </button>
         <button
           className={
@@ -607,14 +702,11 @@ export default function App() {
         </button>
         <button
           onClick={() => {
-            setActiveStreams((current) =>
-              current.length ? current : ["staff"],
-            );
-            setShowFilters(true);
+            setShowFilters((current) => !current);
           }}
         >
           <UsersThree />
-          <span>My View</span>
+          <span>Filters</span>
         </button>
         {role === "Admin" ? (
           <button onClick={() => setShowSettings(true)}>
@@ -622,9 +714,9 @@ export default function App() {
             <span>Manage</span>
           </button>
         ) : (
-          <button onClick={() => setShowFilters(true)}>
-            <SlidersHorizontal />
-            <span>More</span>
+          <button onClick={() => setShowHomeScreenGuide(true)}>
+            <Export />
+            <span>Save app</span>
           </button>
         )}
         <button
@@ -649,6 +741,9 @@ export default function App() {
         </button>
       )}
 
+      {showHomeScreenGuide && (
+        <HomeScreenGuide onClose={() => setShowHomeScreenGuide(false)} />
+      )}
       {showAccess && (
         <AdminAccess
           onClose={() => setShowAccess(false)}

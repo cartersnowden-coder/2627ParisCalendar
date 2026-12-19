@@ -1,4 +1,4 @@
-import { CaretRight, Clock, MapPin } from "@phosphor-icons/react";
+import { CaretRight, MapPin } from "@phosphor-icons/react";
 import {
   addDays,
   format,
@@ -7,13 +7,15 @@ import {
   getDaysInMonth,
 } from "date-fns";
 import type { CalendarEvent, Stream } from "../types";
+import { defaultStreams } from "../defaults";
 import { assignOverlapLanes } from "../utils/overlap";
 import { TRIP_START, tripDates } from "../utils/trip";
 import {
   eventLocalDate,
   formatCentralSecondary,
+  formatEventDate,
   formatEventTime,
-  formatLongDate,
+  formatZone,
   minutesInLocalDay,
 } from "../utils/time";
 
@@ -23,22 +25,74 @@ interface ViewProps {
   streams: Stream[];
   selectedDate: string;
   showCentral: boolean;
+  density?: "comfortable" | "compact";
   onEventClick: (event: CalendarEvent) => void;
   onDayClick: (date: string) => void;
 }
-
-function streamFor(
-  event: CalendarEvent,
-  streams: Stream[],
-): Stream | undefined {
+const categoryNames: Record<string, string> = {
+  team: "Team ops",
+  travel: "Travel",
+  staff: "Staff ops",
+  partners: "Partners & VIP",
+  community: "Community",
+  media: "Media",
+  entertainment: "Game presentation",
+  security: "Security & facilities",
+};
+function streamFor(event: CalendarEvent, streams: Stream[]) {
   return streams.find((stream) => stream.id === event.streamIds[0]);
 }
-
-function EventStatus({ status }: { status: CalendarEvent["status"] }) {
-  if (status === "Confirmed") return null;
-  return (
+function categoryLabel(event: CalendarEvent, streams: Stream[]) {
+  return streams
+    .filter((stream) => event.streamIds.includes(stream.id))
+    .map((stream) =>
+      defaultStreams.some(
+        (original) =>
+          original.id === stream.id && original.name === stream.name,
+      )
+        ? categoryNames[stream.id] || stream.name
+        : stream.name,
+    )
+    .join(" · ");
+}
+function startLabel(event: CalendarEvent) {
+  return event.allDay
+    ? "All day"
+    : formatEventTime(event.startAt, event.timeZone);
+}
+function zoneLabel(event: CalendarEvent) {
+  return `${event.city} · ${formatZone(event.startAt, event.timeZone)}`;
+}
+function eventDescription(
+  event: CalendarEvent,
+  streams: Stream[],
+  showCentral: boolean,
+) {
+  return [
+    startLabel(event),
+    event.title,
+    zoneLabel(event),
+    event.location,
+    categoryLabel(event, streams),
+    event.status,
+    showCentral && !event.allDay ? formatCentralSecondary(event) : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+export function EventStatus({ status }: { status: CalendarEvent["status"] }) {
+  return status === "Confirmed" ? null : (
     <span className={`status status-${status.toLowerCase()}`}>{status}</span>
   );
+}
+function sortedDayEvents(events: CalendarEvent[], date: string) {
+  return events
+    .filter((event) => eventLocalDate(event) === date)
+    .sort(
+      (a, b) =>
+        Number(b.allDay) - Number(a.allDay) ||
+        Date.parse(a.startAt) - Date.parse(b.startAt),
+    );
 }
 
 export function TodayView({
@@ -49,32 +103,30 @@ export function TodayView({
   onEventClick,
   now = new Date().toISOString(),
 }: ViewProps) {
-  const dayEvents = events
-    .filter((event) => eventLocalDate(event) === selectedDate)
-    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-
+  const dayEvents = sortedDayEvents(events, selectedDate);
+  const nextId = dayEvents.find(
+    (event) =>
+      !event.allDay &&
+      event.status !== "Canceled" &&
+      Date.parse(event.startAt) > Date.parse(now),
+  )?.id;
   return (
     <section className="today-view" aria-label="Selected day agenda">
-      <header className="view-heading">
-        <div>
-          <p className="view-kicker">Day in the trip</p>
-          <h1>
-            {dayEvents[0]
-              ? formatLongDate(dayEvents[0].startAt, dayEvents[0].timeZone)
-              : format(parseISO(selectedDate), "EEEE, MMMM d")}
-          </h1>
-        </div>
-        <span className="event-count">{dayEvents.length} events</span>
-      </header>
+      <h2 className="sr-only">Daily agenda</h2>
       {dayEvents.length === 0 ? (
         <div className="empty-state">
           <h2>No events scheduled</h2>
-          <p>Choose another day or clear active filters.</p>
+          <p>Choose another date or clear your filters.</p>
         </div>
       ) : (
         <div className="agenda-list">
           {dayEvents.map((event) => {
             const stream = streamFor(event, streams);
+            const ongoing =
+              !event.allDay &&
+              event.status !== "Canceled" &&
+              Date.parse(event.startAt) <= Date.parse(now) &&
+              Date.parse(event.endAt) > Date.parse(now);
             return (
               <button
                 className={`agenda-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
@@ -86,40 +138,42 @@ export function TodayView({
                   style={{ backgroundColor: stream?.color }}
                 />
                 <span className="agenda-time">
-                  <strong>
-                    {formatEventTime(event.startAt, event.timeZone)}
-                  </strong>
-                  <small>{event.city}</small>
+                  <strong>{startLabel(event)}</strong>
+                  <small>{zoneLabel(event)}</small>
+                  {showCentral &&
+                    !event.allDay &&
+                    event.timeZone !== "America/Chicago" && (
+                      <small className="secondary-time">
+                        {formatCentralSecondary(event)}
+                      </small>
+                    )}
                 </span>
                 <span className="agenda-content">
                   <span className="agenda-title-row">
                     <strong>{event.title}</strong>
                     <EventStatus status={event.status} />
+                    {(ongoing || event.id === nextId) && (
+                      <span className="up-next">
+                        {ongoing ? "Now" : "Next"}
+                      </span>
+                    )}
                   </span>
                   <span className="agenda-meta">
-                    <MapPin size={15} />
-                    {event.location}
+                    <MapPin size={16} aria-hidden="true" />
+                    {event.location || "Location to be confirmed"}
                   </span>
-                  <span className="stream-name">{stream?.name}</span>
-                  {showCentral && event.timeZone !== "America/Chicago" && (
-                    <small className="secondary-time">
-                      {formatCentralSecondary(event)}
-                    </small>
+                  <span className="stream-name">
+                    {categoryLabel(event, streams)}
+                  </span>
+                  {event.owner && (
+                    <span className="agenda-owner">Owner: {event.owner}</span>
                   )}
                 </span>
-                {event.status !== "Canceled" &&
-                Date.parse(event.startAt) <= Date.parse(now) &&
-                Date.parse(event.endAt) > Date.parse(now) ? (
-                  <span className="next-label">Now</span>
-                ) : event.id ===
-                  dayEvents.find(
-                    (e) =>
-                      e.status !== "Canceled" &&
-                      Date.parse(e.startAt) > Date.parse(now),
-                  )?.id ? (
-                  <span className="next-label">Next</span>
-                ) : null}
-                <CaretRight className="agenda-caret" size={20} />
+                <CaretRight
+                  className="agenda-caret"
+                  size={20}
+                  aria-hidden="true"
+                />
               </button>
             );
           })}
@@ -129,115 +183,251 @@ export function TodayView({
   );
 }
 
-function dayEvents(events: CalendarEvent[], date: string) {
-  return events.filter(
-    (event) => eventLocalDate(event) === date && !event.allDay,
-  );
-}
-
 export function WeekView({
   events,
   streams,
   selectedDate,
   showCentral,
+  density = "comfortable",
   onEventClick,
-}: ViewProps & { days?: number }) {
+  onDayClick,
+  now = new Date().toISOString(),
+}: ViewProps) {
   const dates = tripDates(selectedDate, 7);
-  const weekLabel = `${format(parseISO(dates[0]), "MMM d")}-${format(parseISO(dates[6]), "d")}`;
-  const startMinute = 7 * 60;
-  const endMinute = 23 * 60;
-  const pixelsPerMinute = 0.72;
-
+  const weekEvents = events.filter((event) =>
+    dates.includes(eventLocalDate(event)),
+  );
+  const timedEvents = weekEvents.filter((event) => !event.allDay);
+  const pixelsPerMinute = density === "comfortable" ? 1.3 : 1;
+  const minHeight = showCentral
+    ? density === "comfortable"
+      ? 110
+      : 104
+    : density === "comfortable"
+      ? 88
+      : 80;
+  const startMinute = Math.min(
+    7 * 60,
+    ...timedEvents.map(
+      (event) =>
+        Math.floor(minutesInLocalDay(event.startAt, event.timeZone) / 60) * 60,
+    ),
+  );
+  const endMinute = Math.max(
+    23 * 60,
+    ...timedEvents.map((event) =>
+      eventLocalDate(event) !== formatEventDate(event.endAt, event.timeZone)
+        ? 24 * 60
+        : Math.ceil(minutesInLocalDay(event.endAt, event.timeZone) / 60) * 60,
+    ),
+  );
+  const canvasHeight = (endMinute - startMinute) * pixelsPerMinute + minHeight;
+  const hours = Array.from(
+    { length: (endMinute - startMinute) / 60 },
+    (_, i) => startMinute / 60 + i,
+  );
+  const byId = new Map(weekEvents.map((event) => [event.id, event]));
+  const days = dates.map((date) => {
+    const all = sortedDayEvents(weekEvents, date);
+    // Include the minimum visible height when assigning lanes so short adjacent events do not cover each other.
+    const lanes = assignOverlapLanes(
+      all
+        .filter((event) => !event.allDay)
+        .map((event) => ({
+          ...event,
+          endAt: new Date(
+            Math.max(
+              Date.parse(event.endAt),
+              Date.parse(event.startAt) +
+                ((minHeight + 4) / pixelsPerMinute) * 60000,
+            ),
+          ).toISOString(),
+        })),
+    ).map((item) => ({ ...item, event: byId.get(item.event.id)! }));
+    return {
+      date,
+      all,
+      allDay: all.filter((event) => event.allDay),
+      lanes,
+      width: Math.max(148, ...lanes.map((item) => item.laneCount * 132)),
+    };
+  });
+  const allDayHeight =
+    Math.max(0, ...days.map((day) => day.allDay.length)) * 62;
+  const parisDate = formatEventDate(now, "Europe/Paris");
+  const nowMinute = minutesInLocalDay(now, "Europe/Paris");
   return (
     <section className="week-view" aria-label="Week calendar">
-      <header className="view-heading">
-        <div>
-          <p className="view-kicker">Operational week</p>
-          <h1>{weekLabel}</h1>
-        </div>
-        <span className="event-count">Local event time</span>
-      </header>
+      <h2 className="sr-only">Week schedule</h2>
+      <p className="grid-help">
+        Scroll across for more days. Select a day to open its agenda.
+      </p>
       <div
-        className="week-scroll"
+        className={`week-scroll density-${density}`}
         tabIndex={0}
         aria-label="Scrollable week time grid"
       >
-        <div className="week-grid">
-          {dates.map((date) => {
-            const eventsForDay = dayEvents(events, date);
-            const lanes = assignOverlapLanes(eventsForDay);
-            return (
-              <article className="week-day" key={date}>
-                <header>
+        <div
+          className="week-grid"
+          style={{
+            gridTemplateColumns: `64px ${days.map((day) => `minmax(${day.width}px, 1fr)`).join(" ")}`,
+          }}
+        >
+          <div className="time-gutter" aria-hidden="true">
+            <div className="time-gutter-header">
+              Local
+              <br />
+              time
+            </div>
+            {allDayHeight > 0 && (
+              <div className="all-day-label" style={{ height: allDayHeight }}>
+                All day
+              </div>
+            )}
+            <div
+              className="time-gutter-canvas"
+              style={{ height: canvasHeight }}
+            >
+              {hours.map((hour) => (
+                <span
+                  key={hour}
+                  style={{ top: (hour * 60 - startMinute) * pixelsPerMinute }}
+                >
+                  {hour % 12 || 12} {hour >= 12 ? "PM" : "AM"}
+                </span>
+              ))}
+            </div>
+          </div>
+          {days.map(({ date, all, allDay, lanes }) => (
+            <article
+              className={`week-day ${date === selectedDate ? "is-selected" : ""}`}
+              key={date}
+            >
+              <header>
+                <button
+                  onClick={() => onDayClick(date)}
+                  aria-label={`Open ${date} agenda`}
+                  aria-current={date === selectedDate ? "date" : undefined}
+                >
                   <span>{format(parseISO(date), "EEE")}</span>
                   <strong>{format(parseISO(date), "d")}</strong>
-                  <small>{eventsForDay.length} events</small>
-                </header>
-                <div
-                  className="week-day-canvas"
-                  style={{
-                    height: (endMinute - startMinute) * pixelsPerMinute,
-                  }}
-                >
-                  {[8, 10, 12, 14, 16, 18, 20, 22].map((hour) => (
-                    <div
-                      className="hour-line"
-                      key={hour}
+                  <small>
+                    {all.length} {all.length === 1 ? "event" : "events"}
+                  </small>
+                </button>
+              </header>
+              {allDayHeight > 0 && (
+                <div className="week-all-day" style={{ height: allDayHeight }}>
+                  {allDay.map((event) => (
+                    <button
+                      className="all-day-event"
+                      key={event.id}
                       style={{
-                        top: (hour * 60 - startMinute) * pixelsPerMinute,
+                        borderLeftColor: streamFor(event, streams)?.color,
+                      }}
+                      onClick={() => onEventClick(event)}
+                      title={eventDescription(event, streams, showCentral)}
+                    >
+                      <strong>{event.title}</strong>
+                      <EventStatus status={event.status} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div
+                className="week-day-canvas"
+                style={{
+                  height: canvasHeight,
+                  backgroundSize: `100% ${60 * pixelsPerMinute}px`,
+                }}
+              >
+                {hours.map((hour) => (
+                  <div
+                    className="hour-line"
+                    key={hour}
+                    style={{ top: (hour * 60 - startMinute) * pixelsPerMinute }}
+                  />
+                ))}
+                {date === parisDate &&
+                  nowMinute >= startMinute &&
+                  nowMinute < endMinute && (
+                    <div
+                      className="now-line"
+                      style={{
+                        top: (nowMinute - startMinute) * pixelsPerMinute,
                       }}
                     >
                       <span>
-                        {hour > 12 ? hour - 12 : hour}{" "}
-                        {hour >= 12 ? "PM" : "AM"}
+                        Paris now · {formatEventTime(now, "Europe/Paris")}
                       </span>
                     </div>
-                  ))}
-                  {lanes.map(({ event, lane, laneCount }) => {
-                    const stream = streamFor(event, streams);
-                    const top = Math.max(
-                      0,
-                      (minutesInLocalDay(event.startAt, event.timeZone) -
-                        startMinute) *
-                        pixelsPerMinute,
-                    );
-                    const height = Math.max(
-                      44,
-                      ((Date.parse(event.endAt) - Date.parse(event.startAt)) /
-                        60000) *
-                        pixelsPerMinute,
-                    );
-                    return (
-                      <button
-                        key={event.id}
-                        className={`week-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
-                        style={{
-                          top,
-                          height,
-                          left: `calc(${(lane / laneCount) * 100}% + 2px)`,
-                          width: `calc(${100 / laneCount}% - 4px)`,
-                          borderLeftColor: stream?.color,
-                          backgroundColor: `${stream?.color}18`,
-                        }}
-                        onClick={() => onEventClick(event)}
-                        aria-label={`${event.title}, ${formatEventTime(event.startAt, event.timeZone)}, ${stream?.name}`}
-                      >
-                        <strong>{event.title}</strong>
-                        <span>
-                          {formatEventTime(event.startAt, event.timeZone)}
+                  )}
+                {lanes.map(({ event, lane, laneCount }) => {
+                  const stream = streamFor(event, streams);
+                  const top =
+                    (minutesInLocalDay(event.startAt, event.timeZone) -
+                      startMinute) *
+                    pixelsPerMinute;
+                  const remaining =
+                    24 * 60 - minutesInLocalDay(event.startAt, event.timeZone);
+                  const duration = Math.min(
+                    remaining,
+                    (Date.parse(event.endAt) - Date.parse(event.startAt)) /
+                      60000,
+                  );
+                  const height = Math.max(
+                    minHeight,
+                    duration * pixelsPerMinute,
+                  );
+                  const description = eventDescription(
+                    event,
+                    streams,
+                    showCentral,
+                  );
+                  return (
+                    <button
+                      key={event.id}
+                      className={`week-event ${height < 140 ? "is-compact" : ""} ${event.status === "Canceled" ? "is-canceled" : ""}`}
+                      style={{
+                        top,
+                        height,
+                        left: `calc(${(lane / laneCount) * 100}% + 3px)`,
+                        width: `calc(${100 / laneCount}% - 6px)`,
+                        borderLeftColor: stream?.color,
+                        backgroundColor: `color-mix(in srgb, ${stream?.color || "#647D96"} 19%, white)`,
+                      }}
+                      onClick={() => onEventClick(event)}
+                      aria-label={description}
+                      title={description}
+                    >
+                      <span className="week-event-time">
+                        {startLabel(event)}{" "}
+                        <span className="event-zone">
+                          {formatZone(event.startAt, event.timeZone)}
                         </span>
-                        <small>{stream?.name}</small>
-                        {showCentral &&
-                          event.timeZone !== "America/Chicago" && (
-                            <small>{formatCentralSecondary(event)}</small>
-                          )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </article>
-            );
-          })}
+                      </span>
+                      <strong>{event.title}</strong>
+                      {event.status !== "Confirmed" ? (
+                        <EventStatus status={event.status} />
+                      ) : (
+                        <span className="week-category">
+                          {categoryLabel(event, streams)}
+                        </span>
+                      )}
+                      {showCentral && event.timeZone !== "America/Chicago" && (
+                        <span className="week-central">
+                          {formatCentralSecondary(event)}
+                        </span>
+                      )}
+                      <span className="week-event-details">
+                        {event.location || "Location to be confirmed"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
         </div>
       </div>
     </section>
@@ -245,42 +435,48 @@ export function WeekView({
 }
 
 export function ThreeDayView(props: ViewProps) {
-  const dates = tripDates(props.selectedDate, 3);
   return (
     <section className="three-day-view" aria-label="Three day calendar">
-      <header className="view-heading">
-        <div>
-          <p className="view-kicker">Near-term view</p>
-          <h1>Next three days</h1>
-        </div>
-      </header>
+      <h2 className="sr-only">Three day schedule</h2>
       <div className="three-day-columns">
-        {dates.map((date) => (
-          <article key={date}>
-            <h2>{format(parseISO(date), "EEEE, MMM d")}</h2>
-            {dayEvents(props.events, date)
-              .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
-              .map((event) => {
+        {tripDates(props.selectedDate, 3).map((date) => {
+          const events = sortedDayEvents(props.events, date);
+          return (
+            <article key={date}>
+              <h2>{format(parseISO(date), "EEE, MMM d")}</h2>
+              {events.length === 0 && (
+                <p className="empty-day">No events scheduled</p>
+              )}
+              {events.map((event) => {
                 const stream = streamFor(event, props.streams);
                 return (
                   <button
-                    className="compact-event"
+                    className={`compact-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
                     key={event.id}
                     onClick={() => props.onEventClick(event)}
-                    style={{ borderLeftColor: stream?.color }}
+                    style={{
+                      borderLeftColor: stream?.color,
+                      backgroundColor: `color-mix(in srgb, ${stream?.color || "#647D96"} 10%, white)`,
+                    }}
                   >
-                    <span>
-                      {formatEventTime(event.startAt, event.timeZone)}
+                    <span className="compact-time">
+                      {startLabel(event)} · {zoneLabel(event)}
                     </span>
                     <strong>{event.title}</strong>
-                    <small>
-                      {event.city} | {stream?.name}
-                    </small>
+                    <span>{event.location || "Location to be confirmed"}</span>
+                    <small>{categoryLabel(event, props.streams)}</small>
+                    <EventStatus status={event.status} />
+                    {props.showCentral &&
+                      !event.allDay &&
+                      event.timeZone !== "America/Chicago" && (
+                        <small>{formatCentralSecondary(event)}</small>
+                      )}
                   </button>
                 );
               })}
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
     </section>
   );
@@ -290,83 +486,89 @@ export function MonthView({
   events,
   streams,
   selectedDate,
+  showCentral,
   onEventClick,
   onDayClick,
 }: ViewProps) {
   const monthStart = startOfMonth(parseISO(TRIP_START));
-  const firstDayIndex = Number(format(monthStart, "i")) % 7;
-  const cells: Array<string | null> = Array(firstDayIndex).fill(null);
-  for (let day = 1; day <= getDaysInMonth(monthStart); day += 1)
+  const cells: Array<string | null> = Array(
+    Number(format(monthStart, "i")) % 7,
+  ).fill(null);
+  for (let day = 1; day <= getDaysInMonth(monthStart); day++)
     cells.push(format(addDays(monthStart, day - 1), "yyyy-MM-dd"));
-  while (cells.length % 7 !== 0) cells.push(null);
-
+  while (cells.length % 7) cells.push(null);
   return (
     <section className="month-view" aria-label="Month calendar">
-      <header className="view-heading">
-        <div>
-          <p className="view-kicker">Trip month</p>
-          <h1>{format(monthStart, "MMMM yyyy")}</h1>
+      <h2 className="sr-only">Month schedule</h2>
+      <p className="grid-help">
+        Select a date for its full agenda. Scroll across on smaller screens.
+      </p>
+      <div
+        className="month-scroll"
+        tabIndex={0}
+        aria-label="Scrollable month calendar"
+      >
+        <div className="month-weekdays" aria-hidden="true">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+            <span key={day}>{day}</span>
+          ))}
         </div>
-        <span className="event-count">Times shown locally</span>
-      </header>
-      <div className="month-weekdays" aria-hidden="true">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-      <div className="month-grid">
-        {cells.map((date, index) => {
-          if (!date)
+        <div className="month-grid">
+          {cells.map((date, index) => {
+            if (!date)
+              return (
+                <div className="month-cell is-empty" key={`empty-${index}`} />
+              );
+            const dayEvents = sortedDayEvents(events, date);
             return (
-              <div className="month-cell is-empty" key={`empty-${index}`} />
-            );
-          const eventsForDay = dayEvents(events, date).sort(
-            (a, b) => Date.parse(a.startAt) - Date.parse(b.startAt),
-          );
-          const visible = eventsForDay.slice(0, 3);
-          const hidden = eventsForDay.length - visible.length;
-          return (
-            <article
-              className={`month-cell ${date === selectedDate ? "is-selected" : ""}`}
-              key={date}
-            >
-              <button
-                className="month-date"
-                onClick={() => onDayClick(date)}
-                aria-label={`Open ${date} agenda`}
+              <article
+                className={`month-cell ${date === selectedDate ? "is-selected" : ""}`}
+                key={date}
               >
-                {Number(date.slice(-2))}
-              </button>
-              <div className="month-events">
-                {visible.map((event) => {
-                  const stream = streamFor(event, streams);
-                  return (
+                <button
+                  className="month-date"
+                  onClick={() => onDayClick(date)}
+                  aria-label={`Open ${date} agenda`}
+                  aria-current={date === selectedDate ? "date" : undefined}
+                >
+                  {Number(date.slice(-2))}
+                </button>
+                <div className="month-events">
+                  {dayEvents.slice(0, 3).map((event) => (
                     <button
-                      className="month-event"
+                      className={`month-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
                       key={event.id}
                       onClick={() => onEventClick(event)}
-                      style={{ borderLeftColor: stream?.color }}
-                      title={`${formatEventTime(event.startAt, event.timeZone)} ${event.title}`}
+                      style={{
+                        borderLeftColor: streamFor(event, streams)?.color,
+                        backgroundColor: `color-mix(in srgb, ${streamFor(event, streams)?.color || "#647D96"} 14%, white)`,
+                      }}
+                      title={eventDescription(event, streams, showCentral)}
+                      aria-label={eventDescription(event, streams, showCentral)}
                     >
                       <span>
-                        {formatEventTime(event.startAt, event.timeZone)}
+                        {startLabel(event)}
+                        {!event.allDay &&
+                          ` ${formatZone(event.startAt, event.timeZone)}`}
                       </span>
                       <strong>{event.title}</strong>
+                      <small>{categoryLabel(event, streams)}</small>
+                      <EventStatus status={event.status} />
                     </button>
-                  );
-                })}
-                {hidden > 0 && (
-                  <button
-                    className="more-events"
-                    onClick={() => onDayClick(date)}
-                  >
-                    +{hidden} more
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
+                  ))}
+                  {dayEvents.length > 3 && (
+                    <button
+                      className="more-events"
+                      onClick={() => onDayClick(date)}
+                    >
+                      +{dayEvents.length - 3} more
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

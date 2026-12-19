@@ -48,6 +48,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(500).end("Request failed");
   }
 });
-server.listen(3001, "127.0.0.1", () =>
-  console.log("Calendar API listening on http://127.0.0.1:3001"),
+const port = Number(process.env.API_PORT || 3001);
+server.listen(port, "127.0.0.1", () =>
+  console.log(`Calendar API listening on http://127.0.0.1:${port}`),
 );

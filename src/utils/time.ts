@@ -24,7 +24,17 @@ export function formatLongDate(iso: string, timeZone: string): string {
 }
 
 export function formatZone(iso: string, timeZone: string): string {
-  return formatInTimeZone(iso, timeZone, "zzz");
+  return (
+    new Intl.DateTimeFormat(
+      timeZone === "America/Chicago" ? "en-US" : "en-GB",
+      {
+        timeZone,
+        timeZoneName: "short",
+      },
+    )
+      .formatToParts(new Date(iso))
+      .find((part) => part.type === "timeZoneName")?.value || timeZone
+  );
 }
 
 export function formatTimeRange(event: CalendarEvent): string {
@@ -43,7 +53,9 @@ export function eventLocalDate(event: CalendarEvent): string {
   return formatEventDate(event.startAt, event.timeZone);
 }
 
-export function formatFlight(event: CalendarEvent): { departure: string; arrival: string } | null {
+export function formatFlight(
+  event: CalendarEvent,
+): { departure: string; arrival: string } | null {
   if (!event.flight) return null;
   return {
     departure: `${formatEventTime(event.startAt, event.flight.originTimeZone)} ${formatZone(event.startAt, event.flight.originTimeZone)}`,
@@ -52,5 +64,10 @@ export function formatFlight(event: CalendarEvent): { departure: string; arrival
 }
 
 export function formatCentralSecondary(event: CalendarEvent): string {
-  return `${formatEventTime(event.startAt, "America/Chicago")} CT`;
+  const date = formatEventDate(event.startAt, "America/Chicago");
+  const day =
+    date !== eventLocalDate(event)
+      ? ` · ${formatInTimeZone(event.startAt, "America/Chicago", "EEE, MMM d")}`
+      : "";
+  return `${formatEventTime(event.startAt, "America/Chicago")} CT${day}`;
 }

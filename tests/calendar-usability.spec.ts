@@ -1,0 +1,282 @@
+import { test, expect } from "@playwright/test";
+import { defaultStreams } from "../src/defaults";
+import type { CalendarEvent } from "../src/types";
+import AxeBuilder from "@axe-core/playwright";
+
+const event = (
+  id: string,
+  overrides: Partial<CalendarEvent> = {},
+): CalendarEvent => ({
+  id,
+  title: "Team briefing",
+  startAt: "2027-01-08T09:00:00+01:00",
+  endAt: "2027-01-08T10:00:00+01:00",
+  timeZone: "Europe/Paris",
+  city: "Paris",
+  allDay: false,
+  streamIds: ["staff"],
+  location: "Hotel meeting room",
+  meetingPoint: "Lobby",
+  owner: "Operations",
+  audience: "All staff",
+  status: "Confirmed",
+  ...overrides,
+});
+const events = [
+  event("briefing", {
+    title: "Team briefing with full operational information",
+    status: "Changed",
+  }),
+  event("all-day", { title: "Credential collection", allDay: true }),
+  event("early", {
+    title: "Early transfer",
+    startAt: "2027-01-08T02:30:00+01:00",
+    endAt: "2027-01-08T03:00:00+01:00",
+    status: "Tentative",
+    streamIds: ["travel"],
+  }),
+  event("late", {
+    title: "Late arrival",
+    startAt: "2027-01-08T23:50:00+01:00",
+    endAt: "2027-01-08T23:59:00+01:00",
+    status: "Canceled",
+  }),
+  event("adjacent-a", {
+    title: "Quick check one",
+    startAt: "2027-01-08T14:00:00+01:00",
+    endAt: "2027-01-08T14:10:00+01:00",
+  }),
+  event("adjacent-b", {
+    title: "Quick check two",
+    startAt: "2027-01-08T14:10:00+01:00",
+    endAt: "2027-01-08T14:20:00+01:00",
+  }),
+];
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/calendar?*", (route) =>
+    route.fulfill({
+      json: {
+        revision: 1,
+        role: "Viewer",
+        updatedAt: "2026-12-18T00:00:00Z",
+        data: { events, streams: defaultStreams, emergencySections: [] },
+      },
+    }),
+  );
+});
+
+test("phone agenda keeps filters, date, and view while opening events and reloading", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByLabel("Calendar view", { exact: true })).toHaveValue(
+    "today",
+  );
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
+  await expect(page.locator(".agenda-event")).toHaveCount(6);
+  await expect(
+    page.locator(".agenda-event").filter({ hasText: "Early transfer" }),
+  ).toContainText("Tentative");
+  await page
+    .getByRole("checkbox", { name: "Also show CT", exact: true })
+    .check();
+  await expect(
+    page.locator(".agenda-event").filter({ hasText: "Early transfer" }),
+  ).toContainText("7:30 PM CT · Thu, Jan 7");
+  await page
+    .getByRole("button", { name: "Filters", exact: true })
+    .first()
+    .click();
+  await page
+    .locator(".mobile-filters")
+    .getByRole("button", { name: "Staff Operations", exact: true })
+    .click();
+  await expect(page.getByLabel("Active filters")).toContainText(
+    "Staff Operations",
+  );
+  await page.getByRole("searchbox").fill("Team briefing");
+  await expect(page.locator(".agenda-event")).toHaveCount(1);
+  await expect(page.locator(".calendar-summary")).toContainText(
+    "1 event matching filters",
+  );
+  await page.locator(".agenda-event").click();
+  await expect(page.getByRole("dialog")).toContainText("Changed");
+  await page.getByRole("button", { name: "Close event", exact: true }).click();
+  await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
+  await page.reload();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-08",
+  );
+  await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
+  await expect(
+    page.getByRole("checkbox", { name: "Also show CT", exact: true }),
+  ).toBeChecked();
+  await expect(page.getByLabel("Active filters")).toContainText(
+    "Staff Operations",
+  );
+  await page
+    .getByRole("button", {
+      name: "Remove search filter Team briefing",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Remove Staff Operations filter",
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".agenda-event")).toHaveCount(6);
+});
+
+test("readable views fit the page, show all-day events, and separate short adjacent events", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
+  for (const width of [320, 375, 768, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const view of ["today", "three-day", "week", "month"]) {
+      await page
+        .getByLabel("Calendar view", { exact: true })
+        .selectOption(view);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      const scope = page.locator(
+        view === "today"
+          ? ".agenda-list"
+          : view === "week"
+            ? ".week-grid"
+            : view === "month"
+              ? ".month-grid"
+              : ".three-day-columns",
+      );
+      await expect(
+        scope.getByRole("button").filter({ hasText: "Credential collection" }),
+      ).toBeAttached();
+      if (view === "week") {
+        await page
+          .getByLabel("Calendar spacing", { exact: true })
+          .selectOption("compact");
+        await page
+          .getByLabel("Calendar spacing", { exact: true })
+          .selectOption("comfortable");
+        const positions = await page
+          .locator(".week-event")
+          .evaluateAll((elements) =>
+            elements.map((element) => {
+              const rect = element.getBoundingClientRect();
+              return {
+                name: element.textContent,
+                x: rect.x,
+                y: rect.y,
+                right: rect.right,
+                bottom: rect.bottom,
+              };
+            }),
+          );
+        const first = positions.find((item) =>
+          item.name?.includes("Quick check one"),
+        )!;
+        const second = positions.find((item) =>
+          item.name?.includes("Quick check two"),
+        )!;
+        expect(
+          first.right <= second.x ||
+            second.right <= first.x ||
+            first.bottom <= second.y ||
+            second.bottom <= first.y,
+        ).toBe(true);
+        const late = page
+          .locator(".week-event")
+          .filter({ hasText: "Late arrival" });
+        const isInside = await late.evaluate(
+          (element) =>
+            element.getBoundingClientRect().bottom <=
+            element.parentElement!.getBoundingClientRect().bottom + 1,
+        );
+        expect(isInside).toBe(true);
+        const grid = page.locator(".week-scroll");
+        await grid.evaluate((element) => {
+          element.scrollTop = 400;
+        });
+        const sticky = await page
+          .locator(".week-day > header")
+          .first()
+          .evaluate((element) => ({
+            top: element.getBoundingClientRect().top,
+            gridTop: element.closest(".week-scroll")!.getBoundingClientRect()
+              .top,
+          }));
+        expect(Math.abs(sticky.top - sticky.gridTop)).toBeLessThan(3);
+        await grid.evaluate((element) => {
+          element.scrollTop = 0;
+        });
+      }
+      await page.screenshot({
+        path: `.local/screenshots/usability-${view}-${width}.png`,
+        fullPage: true,
+      });
+    }
+  }
+});
+
+test("Home Screen guide and icon metadata are available", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Save to Home Screen", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Keep the calendar close" });
+  await expect(dialog).toContainText("Add to Home Screen");
+  await expect(
+    dialog.getByRole("img", { name: "Les Spurs primary logo" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    "href",
+    "/apple-touch-icon.png",
+  );
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.short_name).toBe("Les Spurs");
+  for (const path of [
+    "/apple-touch-icon.png",
+    ...manifest.icons.map((icon: { src: string }) => icon.src),
+  ]) {
+    const response = await request.get(path);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["content-type"]).toContain("image/png");
+  }
+});
+
+test("calendar views and install guide meet automated contrast and accessibility checks", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
+  for (const view of ["today", "three-day", "week", "month", "install"]) {
+    if (view === "install")
+      await page
+        .getByRole("button", { name: "Save to Home Screen", exact: true })
+        .click();
+    else
+      await page
+        .getByLabel("Calendar view", { exact: true })
+        .selectOption(view);
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const violations = results.violations.map((violation) => ({
+      id: violation.id,
+      nodes: violation.nodes.map((node) => node.target),
+    }));
+    expect(violations).toEqual([]);
+  }
+});

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../types";
-import { eventLocalDate, formatCentralSecondary, formatEventTime, formatFlight } from "./time";
+import {
+  eventLocalDate,
+  formatCentralSecondary,
+  formatEventTime,
+  formatFlight,
+} from "./time";
 
 const flight: CalendarEvent = {
   id: "flight",
@@ -34,16 +39,38 @@ describe("event-local time formatting", () => {
   });
 
   it("shows flight departure and arrival in their own zones", () => {
-    expect(formatFlight(flight)).toEqual({ departure: "10:20 AM GMT", arrival: "3:10 PM CST" });
+    expect(formatFlight(flight)).toEqual({
+      departure: "10:20 AM GMT",
+      arrival: "3:10 PM CST",
+    });
   });
 
   it("handles local dates near midnight and daylight-saving offsets", () => {
-    expect(eventLocalDate({ ...flight, startAt: "2027-01-21T23:30:00-06:00", timeZone: "Europe/Paris" })).toBe("2027-01-22");
-    expect(formatEventTime("2027-07-01T12:00:00Z", "Europe/Paris")).toBe("2:00 PM");
-    expect(formatEventTime("2027-07-01T12:00:00Z", "America/Chicago")).toBe("7:00 AM");
+    expect(
+      eventLocalDate({
+        ...flight,
+        startAt: "2027-01-21T23:30:00-06:00",
+        timeZone: "Europe/Paris",
+      }),
+    ).toBe("2027-01-22");
+    expect(formatEventTime("2027-07-01T12:00:00Z", "Europe/Paris")).toBe(
+      "2:00 PM",
+    );
+    expect(formatEventTime("2027-07-01T12:00:00Z", "America/Chicago")).toBe(
+      "7:00 AM",
+    );
   });
 
   it("labels optional central time secondarily", () => {
     expect(formatCentralSecondary(flight)).toBe("4:20 AM CT");
+  });
+  it("includes the Central date when it differs from the event-local date", () => {
+    expect(
+      formatCentralSecondary({
+        ...flight,
+        startAt: "2027-01-21T02:30:00+01:00",
+        timeZone: "Europe/Paris",
+      }),
+    ).toBe("7:30 PM CT · Wed, Jan 20");
   });
 });

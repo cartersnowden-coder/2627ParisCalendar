@@ -75,3 +75,13 @@ The existing supplied Les Spurs artwork and Fixture/Karu fonts are retained. The
 ## Remaining operational work
 
 Configure Vercel/PostgreSQL and your chosen credentials, enter approved events and emergency material, verify the preview against your actual hosted database, and set up database backups. The Spurs.com redirect requires whoever manages that site. Physical iPhone/VoiceOver testing, individual staff accounts/MFA, individual audit attribution, offline availability, notifications, and full recurrence-series editing are not implemented by this change. No production-readiness certification is implied by the test suite.
+
+## Calendar usability and Home Screen access
+
+Operational text uses the device’s system font; Fixture is retained in the brand header. New phone visitors open Agenda, while desktop visitors open Month. Date, view, search, selected categories, Central Time preference, and week spacing are remembered on the current browser/device. Clear filters removes both category and text filters. Opening an event retains the underlying calendar state.
+
+Week uses a fixed time gutter, sticky day headers, selected-day highlighting, and Comfortable/Compact spacing. Short events reserve room for start time and title; visible minimum heights are included in overlap lanes to keep adjacent short events clickable. The grid expands for early/late events and includes all-day events. All views label non-confirmed statuses in text. Event times include their zone; optional Central Time includes its own date when it differs from the event-local date.
+
+Staff can select **Save to Home Screen** (or **Save app** on phones) for iPhone instructions. In Safari, use Share → Add to Home Screen → Add, keeping Open as Web App enabled when offered. `public/manifest.webmanifest` supplies the standalone app name and launch URL, and `public/apple-touch-icon.png` supplies the iPhone tile using the existing Les Spurs primary logo on an opaque dark background. The 192px/512px icons and favicon derive from that same supplied artwork. Installation is a browser action; the website cannot add itself to an iPhone Home Screen. No offline cache or notifications are added. Real-device icon appearance and standalone behavior still need an iPhone check after deployment.
+
+Browser regression checks use isolated ports 5185 (frontend) and 3002 (test API), leaving the ordinary local server at 5174/3001 available. The suite includes automated accessibility and contrast checks using axe. `CALENDAR_PORT` and `API_PORT` can override development ports.
