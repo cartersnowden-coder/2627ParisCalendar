@@ -167,7 +167,23 @@ export default function EventSheet({
 
   const setDateTime = (key: "startAt" | "endAt", value: string) => {
     if (!value) return;
-    update(key, fromZonedTime(value, draft.timeZone).toISOString());
+    const next = fromZonedTime(value, draft.timeZone).toISOString();
+    const day = value.slice(0, 10);
+    // A new event has no saved title. Time-only edits leave overnight dates intact.
+    if (
+      key === "startAt" &&
+      !event.title &&
+      day !== localInput(draft.startAt, draft.timeZone).slice(0, 10)
+    ) {
+      const endTime = localInput(draft.endAt, draft.timeZone).slice(10);
+      setDraft({
+        ...draft,
+        startAt: next,
+        endAt: fromZonedTime(day + endTime, draft.timeZone).toISOString(),
+      });
+      return;
+    }
+    update(key, next);
   };
 
   return (

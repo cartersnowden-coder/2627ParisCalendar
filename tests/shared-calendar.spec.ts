@@ -67,6 +67,15 @@ test("public readers and signed-in admin share durable events", async ({
     });
   }
   await page.setViewportSize({ width: 375, height: 812 });
+  const starts = page.getByLabel("Starts", { exact: true });
+  const ends = page.getByLabel("Ends", { exact: true });
+  await starts.fill("2027-01-14T00:30");
+  await expect(ends).toHaveValue("2027-01-14T10:00");
+  await ends.fill("2027-01-15T10:25");
+  await starts.fill("2027-01-14T22:00");
+  await expect(ends).toHaveValue("2027-01-15T10:25");
+  await starts.fill("2027-01-10T09:00");
+  await expect(ends).toHaveValue("2027-01-10T10:25");
   await page.getByRole("button", { name: "Save event", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Title: Enter an event title",
