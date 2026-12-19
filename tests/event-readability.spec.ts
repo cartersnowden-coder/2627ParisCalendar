@@ -6,6 +6,13 @@ test("short week events keep start times visible at desktop and mobile widths", 
 }) => {
   const events = [
     {
+      id: "media",
+      title: "Spurs Media Availability",
+      startAt: "2027-01-13T12:00:00+01:00",
+      endAt: "2027-01-13T12:30:00+01:00",
+      streamIds: ["team"],
+    },
+    {
       id: "arrival",
       title:
         "ARRIVAL: Spurs Business Charter with a very long operational title",
@@ -42,7 +49,7 @@ test("short week events keep start times visible at desktop and mobile widths", 
     route.fulfill({
       json: {
         revision: 1,
-        role: "Viewer",
+        role: "Admin",
         updatedAt: "2026-12-18T00:00:00Z",
         data: {
           events,
@@ -57,7 +64,7 @@ test("short week events keep start times visible at desktop and mobile widths", 
   await page.goto("/");
   await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
   await page.getByLabel("Calendar view", { exact: true }).selectOption("week");
-  await expect(page.locator(".week-event")).toHaveCount(3);
+  await expect(page.locator(".week-event")).toHaveCount(4);
   for (const width of [375, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1100 });
     for (const event of events) {
@@ -74,24 +81,55 @@ test("short week events keep start times visible at desktop and mobile widths", 
         const range = document.createRange();
         range.selectNodeContents(time);
         const textRect = range.getBoundingClientRect();
+        const title = element.querySelector("strong")!.getBoundingClientRect();
+        const lines = element.parentElement!.querySelectorAll(".hour-line");
+        const hour =
+          lines[1].getBoundingClientRect().top -
+          lines[0].getBoundingClientRect().top;
         return {
+          minutes: (60 * blockRect.height) / hour,
+          separate:
+            title.top >= timeRect.bottom || title.left >= timeRect.right,
           inside:
             timeRect.top >= blockRect.top &&
             timeRect.bottom <= blockRect.bottom &&
             textRect.right <= blockRect.right &&
             textRect.left >= blockRect.left,
-          titleTop: element.querySelector("strong")!.getBoundingClientRect()
-            .top,
-          timeBottom: timeRect.bottom,
         };
       });
       expect(bounds.inside).toBe(true);
-      expect(bounds.titleTop).toBeGreaterThanOrEqual(bounds.timeBottom);
+      expect(bounds.separate).toBe(true);
+      expect(bounds.minutes).toBeCloseTo(
+        (Date.parse(event.endAt) - Date.parse(event.startAt)) / 60000,
+        1,
+      );
     }
     await page.screenshot({
       path: `.local/screenshots/event-readability-${width}.png`,
       fullPage: true,
     });
+  }
+  for (const density of ["compact", "comfortable"]) {
+    await page.getByLabel("Calendar spacing").selectOption(density);
+    const media = page
+      .locator(".week-event")
+      .filter({ hasText: "Spurs Media Availability" });
+    const slot = page
+      .locator(".week-day")
+      .nth(3)
+      .getByTitle("Double-click to add an event at 12:30 PM Paris time", {
+        exact: true,
+      });
+    await expect(slot).toHaveCount(1);
+    const rect = (await media.boundingBox())!;
+    expect(
+      Math.abs(rect.y + rect.height - (await slot.boundingBox())!.y),
+    ).toBeLessThan(1);
+    await slot.dblclick();
+    await expect(page.getByLabel("Starts", { exact: true })).toHaveValue(
+      "2027-01-13T12:30",
+    );
+    await page.getByLabel("Close event", { exact: true }).click();
   }
   const arrival = page.locator(".week-event").filter({ hasText: "ARRIVAL:" });
   await expect(arrival).toHaveCSS("border-left-color", "rgb(16, 185, 129)");

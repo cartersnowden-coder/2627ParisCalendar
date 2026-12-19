@@ -2433,7 +2433,7 @@ textarea {
   gap: 3px;
   padding: 7px 7px;
   border-left-width: 4px;
-  min-height: 60px;
+  min-height: 0;
   border-radius: 6px;
 }
 .week-event .week-event-time {
@@ -3068,12 +3068,40 @@ body,
 .week-event strong {
   font-size: 13px;
 }
-.week-event.is-compact:has(.week-category):not(:has(.week-central)) strong {
-  -webkit-line-clamp: 2;
+.week-event.is-compact {
+  gap: 0;
+  padding-block: 1px;
 }
-.week-event.is-compact:has(.week-category):not(:has(.week-central)) {
-  gap: 1px;
-  padding-block: 4px;
+.week-event.is-compact .week-central {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.week-event.is-short,
+.week-event.is-inline {
+  padding: 0 4px;
+  gap: 0;
+  justify-content: center;
+  border-radius: 4px;
+}
+.week-event:is(.is-short,.is-inline) :is(strong,.week-event-time) {
+  font-size: 12px;
+  line-height: 14px;
+}
+.week-event:is(.is-short,.is-inline) strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.week-event.is-inline {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 5px;
+}
+.week-event:focus {
+  outline-offset: -2px;
 }
 .week-scroll {
   scroll-padding: 72px 6px 8px 68px;

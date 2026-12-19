@@ -71,7 +71,9 @@ function eventDescription(
   showCentral: boolean,
 ) {
   return [
-    startLabel(event),
+    event.allDay
+      ? startLabel(event)
+      : `${startLabel(event)} – ${formatEventTime(event.endAt, event.timeZone)}`,
     event.title,
     zoneLabel(event),
     event.location,
@@ -225,14 +227,18 @@ export function WeekView({
     dates.includes(eventLocalDate(event)),
   );
   const timedEvents = weekEvents.filter((event) => !event.allDay);
-  const pixelsPerMinute = density === "comfortable" ? 1.3 : 1;
-  const minHeight = showCentral
-    ? density === "comfortable"
-      ? 110
-      : 104
-    : density === "comfortable"
-      ? 88
-      : 80;
+  // Keep one time scale across all days. Zoom the grid for brief bookings
+  // instead of extending any individual card into the next open slot.
+  const shortest = Math.min(
+    60,
+    ...timedEvents.map(
+      (event) => (Date.parse(event.endAt) - Date.parse(event.startAt)) / 60000,
+    ),
+  );
+  const pixelsPerMinute = Math.max(
+    density === "comfortable" ? 1.3 : 1,
+    16 / Math.max(5, shortest),
+  );
   const startMinute = Math.min(
     7 * 60,
     ...timedEvents.map(
@@ -248,29 +254,14 @@ export function WeekView({
         : Math.ceil(minutesInLocalDay(event.endAt, event.timeZone) / 60) * 60,
     ),
   );
-  const canvasHeight = (endMinute - startMinute) * pixelsPerMinute + minHeight;
+  const canvasHeight = (endMinute - startMinute) * pixelsPerMinute;
   const hours = Array.from(
     { length: (endMinute - startMinute) / 60 },
     (_, i) => startMinute / 60 + i,
   );
-  const byId = new Map(weekEvents.map((event) => [event.id, event]));
   const days = dates.map((date) => {
     const all = sortedDayEvents(weekEvents, date);
-    // Include the minimum visible height when assigning lanes so short adjacent events do not cover each other.
-    const lanes = assignOverlapLanes(
-      all
-        .filter((event) => !event.allDay)
-        .map((event) => ({
-          ...event,
-          endAt: new Date(
-            Math.max(
-              Date.parse(event.endAt),
-              Date.parse(event.startAt) +
-                ((minHeight + 4) / pixelsPerMinute) * 60000,
-            ),
-          ).toISOString(),
-        })),
-    ).map((item) => ({ ...item, event: byId.get(item.event.id)! }));
+    const lanes = assignOverlapLanes(all.filter((event) => !event.allDay));
     return {
       date,
       all,
@@ -428,10 +419,17 @@ export function WeekView({
                     (Date.parse(event.endAt) - Date.parse(event.startAt)) /
                       60000,
                   );
-                  const height = Math.max(
-                    minHeight,
-                    duration * pixelsPerMinute,
-                  );
+                  const height = duration * pixelsPerMinute;
+                  const size =
+                    height < 30
+                      ? "is-inline"
+                      : height < 56
+                        ? "is-short"
+                        : height < 140
+                          ? "is-compact"
+                          : "";
+                  const central =
+                    showCentral && event.timeZone !== "America/Chicago";
                   const description = eventDescription(
                     event,
                     streams,
@@ -440,7 +438,7 @@ export function WeekView({
                   return (
                     <button
                       key={event.id}
-                      className={`week-event ${height < 140 ? "is-compact" : ""} ${event.status === "Canceled" ? "is-canceled" : ""}`}
+                      className={`week-event ${size} ${event.status === "Canceled" ? "is-canceled" : ""}`}
                       style={{
                         top,
                         height,
@@ -460,21 +458,24 @@ export function WeekView({
                         </span>
                       </span>
                       <strong>{event.title}</strong>
-                      {event.status !== "Confirmed" ? (
-                        <EventStatus status={event.status} />
-                      ) : (
-                        <span className="week-category">
-                          {categoryLabel(event, streams)}
-                        </span>
-                      )}
-                      {showCentral && event.timeZone !== "America/Chicago" && (
+                      {height >= (central ? 84 : 56) &&
+                        (event.status !== "Confirmed" ? (
+                          <EventStatus status={event.status} />
+                        ) : (
+                          <span className="week-category">
+                            {categoryLabel(event, streams)}
+                          </span>
+                        ))}
+                      {central && height >= 56 && (
                         <span className="week-central">
                           {formatCentralSecondary(event)}
                         </span>
                       )}
-                      <span className="week-event-details">
-                        {event.location || "Location to be confirmed"}
-                      </span>
+                      {height >= 140 && (
+                        <span className="week-event-details">
+                          {event.location || "Location to be confirmed"}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
