@@ -37,20 +37,22 @@ export function LaunchIntro() {
   if (!visible) return null;
   return (
     <div className="launch" aria-hidden="true">
-      <svg
-        viewBox="0 0 1200 640"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <rect x="24" y="24" width="1152" height="592" />
-        <path d="M600 24v592M24 220h220v200H24M1176 220H956v200h220M24 54h120a280 280 0 0 1 0 532H24M1176 54h-120a280 280 0 0 0 0 532h120" />
-        <circle cx="244" cy="320" r="74" />
-        <circle cx="956" cy="320" r="74" />
-        <circle cx="600" cy="320" r="78" />
-      </svg>
       <div className="launch-lockup">
-        <img src="/brand/les-spurs-white.png" alt="" />
+        <div className="launch-crest">
+          <svg
+            viewBox="0 0 1200 640"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <rect x="24" y="24" width="1152" height="592" />
+            <path d="M600 24v592M24 220h220v200H24M1176 220H956v200h220M24 54h120a280 280 0 0 1 0 532H24M1176 54h-120a280 280 0 0 0 0 532h120" />
+            <circle cx="244" cy="320" r="74" />
+            <circle cx="956" cy="320" r="74" />
+            <circle cx="600" cy="320" r="78" />
+          </svg>
+          <img src="/brand/les-spurs-white.png" alt="" />
+        </div>
         <strong>GLOBAL GAMES</strong>
         <span>PARIS · 2027</span>
         <i />
