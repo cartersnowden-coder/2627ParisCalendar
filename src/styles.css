@@ -2718,9 +2718,6 @@ textarea {
   .toolbar-options:has(.density-picker) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
-  .toolbar-options:has(.density-picker) .date-picker {
-    grid-column: 1 / -1;
-  }
   .range-navigation h1 {
     letter-spacing: normal;
     word-spacing: 0.1em;

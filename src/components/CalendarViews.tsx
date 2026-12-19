@@ -1,4 +1,4 @@
-import { CaretRight, MapPin } from "@phosphor-icons/react";
+import { CalendarBlank, CaretRight, MapPin } from "@phosphor-icons/react";
 import {
   addDays,
   format,
@@ -123,6 +123,7 @@ export function TodayView({
       <h2 className="sr-only">Daily agenda</h2>
       {dayEvents.length === 0 ? (
         <div className="empty-state">
+          <CalendarBlank size={36} aria-hidden="true" />
           <h2>No events scheduled</h2>
           {nextDay ? (
             <button className="next-day" onClick={() => onDayClick(nextDay)}>
@@ -264,7 +265,7 @@ export function WeekView({
       all,
       allDay: all.filter((event) => event.allDay),
       lanes,
-      width: Math.max(148, ...lanes.map((item) => item.laneCount * 132)),
+      width: Math.max(120, ...lanes.map((item) => item.laneCount * 132)),
     };
   });
   const allDayHeight =
@@ -283,7 +284,7 @@ export function WeekView({
         <div
           className="week-grid"
           style={{
-            gridTemplateColumns: `64px ${days.map((day) => `minmax(${day.width}px, 1fr)`).join(" ")}`,
+            gridTemplateColumns: `64px ${days.map((day) => `minmax(max(var(--day-min), ${day.width}px), 1fr)`).join(" ")}`,
           }}
         >
           <div className="time-gutter" aria-hidden="true">
@@ -511,12 +512,13 @@ export function MonthView({
   for (let day = 1; day <= getDaysInMonth(monthStart); day++)
     cells.push(format(addDays(monthStart, day - 1), "yyyy-MM-dd"));
   while (cells.length % 7) cells.push(null);
+  const days = cells.map((date) =>
+    date ? { date, dayEvents: sortedDayEvents(events, date) } : null,
+  );
   return (
     <section className="month-view" aria-label="Month calendar">
       <h2 className="sr-only">Month schedule</h2>
-      <p className="grid-help">
-        Select a date for its full agenda. Scroll across on smaller screens.
-      </p>
+      <p className="grid-help">Select a date to open its full agenda.</p>
       <div
         className="month-scroll"
         tabIndex={0}
@@ -527,13 +529,41 @@ export function MonthView({
             <span key={day}>{day}</span>
           ))}
         </div>
+        <div className="month-overview">
+          {days.map((day, index) =>
+            day ? (
+              <button
+                key={day.date}
+                onClick={() => onDayClick(day.date)}
+                aria-current={day.date === selectedDate ? "date" : undefined}
+                aria-label={`Open ${day.date} agenda`}
+                aria-description={`${day.dayEvents.length} ${day.dayEvents.length === 1 ? "event" : "events"}`}
+              >
+                {Number(day.date.slice(-2))}
+                <span aria-hidden="true">
+                  {day.dayEvents.slice(0, 3).map((event) => (
+                    <i
+                      key={event.id}
+                      style={{
+                        backgroundColor:
+                          streamFor(event, streams)?.color || "#647D96",
+                      }}
+                    />
+                  ))}
+                </span>
+              </button>
+            ) : (
+              <span key={index} />
+            ),
+          )}
+        </div>
         <div className="month-grid">
-          {cells.map((date, index) => {
-            if (!date)
+          {days.map((day, index) => {
+            if (!day)
               return (
                 <div className="month-cell is-empty" key={`empty-${index}`} />
               );
-            const dayEvents = sortedDayEvents(events, date);
+            const { date, dayEvents } = day;
             return (
               <article
                 className={`month-cell ${date === selectedDate ? "is-selected" : ""}`}
@@ -547,6 +577,9 @@ export function MonthView({
                 >
                   {Number(date.slice(-2))}
                 </button>
+                <h3 className="month-prefix">
+                  {format(parseISO(date), "EEEE, MMM d")}
+                </h3>
                 <div className="month-events">
                   {dayEvents.slice(0, 3).map((event) => (
                     <button

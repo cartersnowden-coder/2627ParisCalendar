@@ -141,7 +141,13 @@ export default function EventSheet({
           >
             <X size={22} />
           </button>
-          <span>{mode === "edit" ? "Edit event" : "Event details"}</span>
+          {mode === "edit" ? (
+            <h2 id="event-sheet-title">
+              {event.title ? "Edit event" : "Create event"}
+            </h2>
+          ) : (
+            <span>Event details</span>
+          )}
           {role !== "Viewer" && mode === "view" ? (
             <button
               className="icon-button"
@@ -243,9 +249,6 @@ export default function EventSheet({
           </div>
         ) : (
           <form className="event-form" onSubmit={submit}>
-            <h2 id="event-sheet-title">
-              {event.title ? "Edit event" : "Create event"}
-            </h2>
             <label>
               Title
               <input
@@ -396,31 +399,42 @@ export default function EventSheet({
               </p>
             )}
             <div className="form-actions">
-              <button
-                type="button"
-                className="danger-button"
-                disabled={saving}
-                onClick={async () => {
-                  if (
-                    window.confirm(
-                      "Delete this event from the shared calendar?",
-                    )
-                  ) {
-                    try {
-                      await onDelete(event.id);
-                    } catch (e) {
-                      setError(
-                        e instanceof Error
-                          ? e.message
-                          : "Unable to delete event.",
-                      );
+              {event.title ? (
+                <button
+                  type="button"
+                  className="danger-button"
+                  disabled={saving}
+                  onClick={async () => {
+                    if (
+                      window.confirm(
+                        "Delete this event from the shared calendar?",
+                      )
+                    ) {
+                      try {
+                        await onDelete(event.id);
+                      } catch (e) {
+                        setError(
+                          e instanceof Error
+                            ? e.message
+                            : "Unable to delete event.",
+                        );
+                      }
                     }
-                  }
-                }}
-              >
-                <Trash size={18} />
-                Delete
-              </button>
+                  }}
+                >
+                  <Trash size={18} />
+                  Delete
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={saving}
+                  onClick={requestClose}
+                >
+                  Cancel
+                </button>
+              )}{" "}
               <button
                 className="primary-button"
                 type="submit"

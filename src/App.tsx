@@ -348,6 +348,18 @@ export default function App() {
             <strong>Operations calendar</strong>
           </div>
         </div>
+        <div className="trip-clocks">
+          <span>
+            Paris <b>{formatInTimeZone(now, "Europe/Paris", "EEE h:mm a")}</b>
+          </span>
+          <span>
+            San Antonio{" "}
+            <b>{formatInTimeZone(now, "America/Chicago", "EEE h:mm a")}</b>
+          </span>
+          <span className="access-mode">
+            {role === "Admin" ? "Admin editing enabled" : "Read-only"}
+          </span>
+        </div>
         <div className="header-actions">
           <button
             className="header-icon home-screen-button"
@@ -395,18 +407,6 @@ export default function App() {
         </div>
       </header>
 
-      <div className="trip-clocks">
-        <span>
-          Paris <b>{formatInTimeZone(now, "Europe/Paris", "EEE h:mm a")}</b>
-        </span>
-        <span>
-          San Antonio{" "}
-          <b>{formatInTimeZone(now, "America/Chicago", "EEE h:mm a")}</b>
-        </span>
-        <span className="access-mode">
-          {role === "Admin" ? "Admin editing enabled" : "Read-only"}
-        </span>
-      </div>
       {(loadError || saveError) && (
         <div className="service-message" role="alert">
           <p>{saveError || loadError}</p>
@@ -446,6 +446,7 @@ export default function App() {
               (item) => (
                 <button
                   key={item}
+                  aria-current={view === item ? "page" : undefined}
                   className={view === item ? "is-active" : ""}
                   onClick={() => changeView(item)}
                 >
@@ -508,47 +509,114 @@ export default function App() {
         <section className="calendar-main" id="calendar-content" tabIndex={-1}>
           {view !== "emergency" && (
             <>
-              <div className="mobile-toolbar">
-                <button
-                  className="filter-button"
-                  aria-expanded={showFilters}
-                  onClick={() => setShowFilters(!showFilters)}
-                >
-                  <SlidersHorizontal size={19} />
-                  Filters
-                  {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
-                </button>
-                <label className="central-toggle">
-                  <input
-                    type="checkbox"
-                    checked={showCentral}
-                    onChange={(e) => setShowCentral(e.target.checked)}
-                  />
-                  Also show CT
-                </label>
-              </div>
+              <div className="schedule-controls">
+                <div className="calendar-toolbar">
+                  <div className="range-navigation">
+                    <button
+                      className="toolbar-arrow"
+                      aria-label={`Previous ${navigationUnit}`}
+                      disabled={view === "month" || rangeStart <= TRIP_START}
+                      onClick={() => navigate(-1)}
+                    >
+                      <CaretLeft size={20} />
+                    </button>
+                    <h1>{rangeLabel}</h1>
+                    <button
+                      className="toolbar-arrow"
+                      aria-label={`Next ${navigationUnit}`}
+                      disabled={view === "month" || rangeEnd >= TRIP_END}
+                      onClick={() => navigate(1)}
+                    >
+                      <CaretRight size={20} />
+                    </button>
+                  </div>
+                  <div className="toolbar-options">
+                    <label className="date-picker">
+                      <span className="sr-only">Date</span>
+                      <input
+                        type="date"
+                        min={TRIP_START}
+                        max={TRIP_END}
+                        value={selectedDate}
+                        onChange={(e) =>
+                          e.target.value &&
+                          setSelectedDate(tripDate(e.target.value))
+                        }
+                      />
+                    </label>
+                    <label className="view-picker">
+                      <span className="sr-only">View</span>
+                      <select
+                        aria-label="Calendar view"
+                        value={view}
+                        onChange={(e) =>
+                          changeView(e.target.value as CalendarView)
+                        }
+                      >
+                        <option value="today">Agenda</option>
+                        <option value="three-day">3-Day</option>
+                        <option value="week">Week</option>
+                        <option value="month">Month</option>
+                      </select>
+                    </label>
+                    {view === "week" && (
+                      <label className="density-picker">
+                        <span className="sr-only">Spacing</span>
+                        <select
+                          aria-label="Calendar spacing"
+                          value={density}
+                          onChange={(e) =>
+                            setDensity(e.target.value as typeof density)
+                          }
+                        >
+                          <option value="comfortable">Comfortable</option>
+                          <option value="compact">Compact</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                </div>
+                <div className="mobile-toolbar">
+                  <button
+                    className="filter-button"
+                    aria-expanded={showFilters}
+                    onClick={() => setShowFilters(!showFilters)}
+                  >
+                    <SlidersHorizontal size={19} />
+                    Filters
+                    {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
+                  </button>
+                  <label className="central-toggle">
+                    <input
+                      type="checkbox"
+                      checked={showCentral}
+                      onChange={(e) => setShowCentral(e.target.checked)}
+                    />
+                    Also show CT
+                  </label>
+                </div>
 
-              <div className="search-row">
-                <label className="search-box">
-                  <MagnifyingGlass size={19} />
-                  <input
-                    type="search"
-                    placeholder="Search events, owners, locations"
-                    aria-label="Search events, owners, locations"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </label>
-                <label className="central-toggle desktop-ct">
-                  <input
-                    type="checkbox"
-                    checked={showCentral}
-                    onChange={(e) => setShowCentral(e.target.checked)}
-                  />
-                  Also show Central Time
-                </label>
+                <div className="search-row">
+                  <label className="search-box">
+                    <MagnifyingGlass size={19} />
+                    <input
+                      type="search"
+                      placeholder="Search events"
+                      aria-label="Search events, owners, locations"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </label>
+                  <label className="central-toggle desktop-ct">
+                    <input
+                      type="checkbox"
+                      checked={showCentral}
+                      onChange={(e) => setShowCentral(e.target.checked)}
+                    />
+                    Also show Central Time
+                  </label>
+                </div>
               </div>
-
               {showFilters && (
                 <div className="mobile-filters" ref={filterPanel}>
                   <div className="filter-heading">
@@ -584,75 +652,11 @@ export default function App() {
                 </div>
               )}
 
-              <div className="calendar-toolbar">
-                <div className="range-navigation">
-                  <button
-                    className="toolbar-arrow"
-                    aria-label={`Previous ${navigationUnit}`}
-                    disabled={view === "month" || rangeStart <= TRIP_START}
-                    onClick={() => navigate(-1)}
-                  >
-                    <CaretLeft size={20} />
-                  </button>
-                  <h1>{rangeLabel}</h1>
-                  <button
-                    className="toolbar-arrow"
-                    aria-label={`Next ${navigationUnit}`}
-                    disabled={view === "month" || rangeEnd >= TRIP_END}
-                    onClick={() => navigate(1)}
-                  >
-                    <CaretRight size={20} />
-                  </button>
-                </div>
-                <div className="toolbar-options">
-                  <label className="date-picker">
-                    <span>Date</span>
-                    <input
-                      type="date"
-                      min={TRIP_START}
-                      max={TRIP_END}
-                      value={selectedDate}
-                      onChange={(e) =>
-                        e.target.value &&
-                        setSelectedDate(tripDate(e.target.value))
-                      }
-                    />
-                  </label>
-                  <label className="view-picker">
-                    <span>View</span>
-                    <select
-                      aria-label="Calendar view"
-                      value={view}
-                      onChange={(e) =>
-                        changeView(e.target.value as CalendarView)
-                      }
-                    >
-                      <option value="today">Agenda</option>
-                      <option value="three-day">3-Day</option>
-                      <option value="week">Week</option>
-                      <option value="month">Month</option>
-                    </select>
-                  </label>
-                  {view === "week" && (
-                    <label className="density-picker">
-                      <span>Spacing</span>
-                      <select
-                        aria-label="Calendar spacing"
-                        value={density}
-                        onChange={(e) =>
-                          setDensity(e.target.value as typeof density)
-                        }
-                      >
-                        <option value="comfortable">Comfortable</option>
-                        <option value="compact">Compact</option>
-                      </select>
-                    </label>
-                  )}
-                </div>
-              </div>
               <div className="calendar-summary">
                 <p role="status">
-                  {resultCount} {resultCount === 1 ? "event" : "events"}
+                  <strong>
+                    {resultCount} {resultCount === 1 ? "event" : "events"}
+                  </strong>
                   {activeFilterCount > 0 ? " matching filters" : ""}{" "}
                   <span>· Times local to each event</span>
                 </p>

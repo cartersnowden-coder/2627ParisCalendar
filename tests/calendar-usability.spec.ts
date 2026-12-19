@@ -135,7 +135,8 @@ test("readable views fit the page, show all-day events, and separate short adjac
 }) => {
   await page.goto("/");
   await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
-  for (const width of [320, 375, 768, 1440, 1920]) {
+  await page.keyboard.press("Escape");
+  for (const width of [320, 375, 402, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const view of ["today", "three-day", "week", "month"]) {
       await page
@@ -148,6 +149,35 @@ test("readable views fit the page, show all-day events, and separate short adjac
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
+      const controls = page.locator(
+        ".toolbar-options input, .toolbar-options select",
+      );
+      expect(
+        await controls.evaluateAll((elements) => {
+          const boxes = elements.map((element) =>
+            element.getBoundingClientRect(),
+          );
+          return boxes.every((a, i) =>
+            boxes
+              .slice(i + 1)
+              .every(
+                (b) =>
+                  a.right + 7 <= b.left ||
+                  b.right + 7 <= a.left ||
+                  a.bottom + 7 <= b.top ||
+                  b.bottom + 7 <= a.top,
+              ),
+          );
+        }),
+      ).toBe(true);
+      if (view === "month" && width <= 900) {
+        await expect(page.locator(".month-overview button")).toHaveCount(31);
+        expect(
+          await page
+            .locator(".month-scroll")
+            .evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
       const scope = page.locator(
         view === "today"
           ? ".agenda-list"
