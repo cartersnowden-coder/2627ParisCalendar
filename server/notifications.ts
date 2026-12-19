@@ -68,12 +68,12 @@ async function deliver(
     timeout: 6000,
   });
 }
-export const queue = new Queue();
+export const queue = new Queue({ routing: "pin" });
 const topic = "calendar-alerts";
 // One silent round trip per deployment. No announcement or device payload is involved.
 async function checkQueue(db: Database) {
   const id = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL;
-  if (!id || process.env.VERCEL !== "1") return false;
+  if (!id || process.env.VERCEL !== "1") return "local";
   const check = await db.query(
     `INSERT INTO queue_checks(id) VALUES($1) ON CONFLICT(id) DO UPDATE SET started=now()
  WHERE queue_checks.completed IS NULL AND queue_checks.started < now()-interval '10 minutes' RETURNING id`,
@@ -82,15 +82,27 @@ async function checkQueue(db: Database) {
   if (check.rows.length) {
     try {
       await queue.send(topic, { probe: id }, { delaySeconds: 4 });
-    } catch {
-      console.error("Notification scheduler check failed");
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      const code = Number.isInteger(status) ? String(status) : "error";
+      await db.query(
+        "INSERT INTO queue_checks(id) VALUES($1) ON CONFLICT DO NOTHING",
+        [id + ":failed:" + code],
+      );
+      console.error("Notification scheduler check failed", code);
+      return "failed-" + code;
     }
-    return false;
+    return "pending";
   }
-  return Boolean(
-    (await db.query("SELECT completed FROM queue_checks WHERE id=$1", [id]))
-      .rows[0]?.completed,
+  const result = await db.query(
+    "SELECT completed, (SELECT split_part(id,':failed:',2) FROM queue_checks WHERE starts_with(id,$1||':failed:') LIMIT 1) AS failure FROM queue_checks WHERE id=$1",
+    [id],
   );
+  return result.rows[0]?.completed
+    ? "ready"
+    : result.rows[0]?.failure
+      ? "failed-" + result.rows[0].failure
+      : "pending";
 }
 export async function wake(due: number) {
   if (process.env.VERCEL !== "1") return;
@@ -199,8 +211,10 @@ export async function notificationApi(
       published,
       ...(admin ? stats : {}),
     }));
+    const scheduler = await checkQueue(db);
     return reply(200, {
-      queueReady: await checkQueue(db),
+      queueReady: scheduler === "ready",
+      scheduler,
       publicKey: (await keys(db)).publicKey,
       notices: rows.filter((n) => n.published).slice(0, admin ? 500 : 100),
       ...(admin
