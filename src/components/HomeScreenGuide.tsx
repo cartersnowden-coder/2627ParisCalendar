@@ -30,8 +30,8 @@ export default function HomeScreenGuide({ onClose }: { onClose: () => void }) {
         />
         <h2 id="install-title">Keep the calendar close</h2>
         <p>
-          Add Les Spurs to your iPhone Home Screen for quick access to the
-          shared schedule.
+          Add 2027 Global Games Calendar to your iPhone Home Screen for quick
+          access to the shared schedule.
         </p>
         <ol>
           <li>

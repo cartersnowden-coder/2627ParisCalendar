@@ -245,7 +245,11 @@ test("Home Screen guide and icon metadata are available", async ({
   );
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest.display).toBe("standalone");
-  expect(manifest.short_name).toBe("Les Spurs");
+  expect(manifest.name).toBe("2027 Global Games Calendar");
+  expect(manifest.short_name).toBe("2027 Games");
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-title"]'),
+  ).toHaveAttribute("content", "2027 Global Games Calendar");
   for (const path of [
     "/apple-touch-icon.png",
     ...manifest.icons.map((icon: { src: string }) => icon.src),

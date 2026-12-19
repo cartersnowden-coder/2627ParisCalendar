@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Les Spurs 2027 Operations Calendar",
-  "short_name": "Les Spurs",
+  "name": "2027 Global Games Calendar",
+  "short_name": "2027 Games",
   "description": "The shared Global Games operations schedule.",
   "start_url": "/",
   "scope": "/",
