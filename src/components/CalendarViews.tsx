@@ -101,9 +101,17 @@ export function TodayView({
   selectedDate,
   showCentral,
   onEventClick,
+  onDayClick,
   now = new Date().toISOString(),
 }: ViewProps) {
   const dayEvents = sortedDayEvents(events, selectedDate);
+  const nextDay =
+    !dayEvents.length &&
+    events
+      .filter((event) => event.status !== "Canceled")
+      .map(eventLocalDate)
+      .filter((date) => date > selectedDate)
+      .sort()[0];
   const nextId = dayEvents.find(
     (event) =>
       !event.allDay &&
@@ -116,7 +124,14 @@ export function TodayView({
       {dayEvents.length === 0 ? (
         <div className="empty-state">
           <h2>No events scheduled</h2>
-          <p>Choose another date or clear your filters.</p>
+          {nextDay ? (
+            <button className="next-day" onClick={() => onDayClick(nextDay)}>
+              Next events · {format(parseISO(nextDay), "EEE, MMM d")}{" "}
+              <CaretRight />
+            </button>
+          ) : (
+            <p>Choose another date or clear your filters.</p>
+          )}
         </div>
       ) : (
         <div className="agenda-list">
@@ -259,9 +274,7 @@ export function WeekView({
   return (
     <section className="week-view" aria-label="Week calendar">
       <h2 className="sr-only">Week schedule</h2>
-      <p className="grid-help">
-        Scroll across for more days. Select a day to open its agenda.
-      </p>
+      <p className="grid-help">Select a day to open its agenda.</p>
       <div
         className={`week-scroll density-${density}`}
         tabIndex={0}

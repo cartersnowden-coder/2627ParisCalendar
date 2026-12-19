@@ -17,7 +17,7 @@ import {
 import { useEffect, useMemo, useState, useRef } from "react";
 import { defaultStreams } from "./defaults";
 import { addDays, format, parseISO } from "date-fns";
-import { fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { loadCalendar, saveCalendar, logout } from "./api";
 import { type CalendarState, type Snapshot } from "./shared";
 import AdminAccess from "./components/AdminAccess";
@@ -36,6 +36,7 @@ import EmergencyPage from "./components/EmergencyPage";
 import { DESKTOP_VIEW_ORDER } from "./navigation";
 import type { CalendarEvent, CalendarView } from "./types";
 
+import { LaunchIntro } from "./components/LaunchIntro";
 import { eventLocalDate } from "./utils/time";
 import { deleteStreamSafely } from "./utils/streams";
 import {
@@ -335,6 +336,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {!loadError && <LaunchIntro />}
       <a className="skip-link" href="#calendar-content">
         Skip to calendar
       </a>
@@ -342,7 +344,7 @@ export default function App() {
         <div className="brand-lockup">
           <img src="/brand/les-spurs-white.png" alt="Les Spurs 2027" />
           <div>
-            <span>Global Games</span>
+            <span>Global Games · Paris 2027</span>
             <strong>Operations calendar</strong>
           </div>
         </div>
@@ -393,13 +395,16 @@ export default function App() {
         </div>
       </header>
 
-      <div className="prototype-banner">
-        <strong>Shared calendar</strong>
+      <div className="trip-clocks">
         <span>
-          {role === "Admin"
-            ? "Admin editing enabled"
-            : "View access · Admin sign-in to edit"}{" "}
-          · Times are local to each event
+          Paris <b>{formatInTimeZone(now, "Europe/Paris", "EEE h:mm a")}</b>
+        </span>
+        <span>
+          San Antonio{" "}
+          <b>{formatInTimeZone(now, "America/Chicago", "EEE h:mm a")}</b>
+        </span>
+        <span className="access-mode">
+          {role === "Admin" ? "Admin editing enabled" : "Read-only"}
         </span>
       </div>
       {(loadError || saveError) && (
@@ -506,6 +511,7 @@ export default function App() {
               <div className="mobile-toolbar">
                 <button
                   className="filter-button"
+                  aria-expanded={showFilters}
                   onClick={() => setShowFilters(!showFilters)}
                 >
                   <SlidersHorizontal size={19} />
@@ -648,7 +654,7 @@ export default function App() {
                 <p role="status">
                   {resultCount} {resultCount === 1 ? "event" : "events"}
                   {activeFilterCount > 0 ? " matching filters" : ""}{" "}
-                  <span>· Event-local times (zone on each event)</span>
+                  <span>· Times local to each event</span>
                 </p>
                 {activeFilterCount > 0 && (
                   <button className="text-button" onClick={clearFilters}>

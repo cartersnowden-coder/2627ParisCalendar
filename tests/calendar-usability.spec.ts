@@ -444,3 +444,30 @@ test("Calendar opens Week on phones and defaults to Week on desktop", async ({
     page.getByRole("heading", { name: "Jan 10–16", exact: true }),
   ).toBeVisible();
 });
+
+test("intro plays once, respects reduced motion and leaves the agenda usable", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".launch")).toBeVisible();
+  await page.screenshot({
+    path: ".local/screenshots/intro.png",
+    animations: "allow",
+  });
+  await expect(page.locator(".launch")).toHaveCount(0);
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-07");
+  await page.getByRole("button", { name: /Next events/ }).click();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-08",
+  );
+  await page.reload();
+  await expect(page.locator(".trip-clocks")).toBeVisible();
+  await expect(page.locator(".launch")).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator(".trip-clocks")).toBeVisible();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("gg-intro-seen")),
+  ).toBeNull();
+});
