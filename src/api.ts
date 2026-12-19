@@ -1,6 +1,9 @@
 import { refreshDefaultStreamColors } from "./defaults";
 import type { CalendarState, Snapshot } from "./shared";
-async function request<T>(action: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(
+  action: string,
+  init: RequestInit = {},
+): Promise<T> {
   const response = await fetch(`/api/calendar?action=${action}`, {
     credentials: "same-origin",
     ...init,
@@ -28,11 +31,12 @@ export const saveCalendar = (
   data: CalendarState,
   revision: number,
   csrfToken: string,
+  alert?: import("./notices").EventAlert,
 ) =>
   request<Snapshot>("state", {
     method: "PUT",
     headers: { "X-CSRF-Token": csrfToken },
-    body: JSON.stringify({ data, revision }),
+    body: JSON.stringify({ data, revision, alert }),
   }).then(refreshSnapshotColors);
 export const login = (username: string, password: string) =>
   request<{ role: "Admin"; csrfToken: string }>("login", {

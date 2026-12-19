@@ -36,6 +36,8 @@ import EmergencyPage from "./components/EmergencyPage";
 import { DESKTOP_VIEW_ORDER } from "./navigation";
 import type { CalendarEvent, CalendarView } from "./types";
 
+import { Notifications, useNotices } from "./components/Notifications";
+import type { EventAlert } from "./notices";
 import { useBackground } from "./backgrounds";
 import { LaunchIntro } from "./components/LaunchIntro";
 import { eventLocalDate } from "./utils/time";
@@ -79,6 +81,7 @@ export default function App() {
   const [showAccess, setShowAccess] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [now, setNow] = useState(() => new Date());
+  const notifications = useNotices(snapshot?.csrfToken);
   const events = snapshot?.data.events || [];
   const streams = snapshot?.data.streams || [];
   const emergencySections = snapshot?.data.emergencySections || [];
@@ -98,7 +101,7 @@ export default function App() {
       );
     }
   };
-  const persist = async (data: CalendarState) => {
+  const persist = async (data: CalendarState, alert?: EventAlert) => {
     if (!snapshot || role !== "Admin")
       throw new Error("Admin sign-in is required to make changes.");
     ++sequence.current;
@@ -110,8 +113,10 @@ export default function App() {
         data,
         snapshot.revision,
         snapshot.csrfToken || "",
+        alert,
       );
       setSnapshot(next);
+      void notifications.refresh();
       setStatusMessage("Saved to the shared calendar.");
     } catch (e) {
       setSaveError(
@@ -122,8 +127,8 @@ export default function App() {
       setSaving(false);
     }
   };
-  const apply = (change: Partial<CalendarState>) =>
-    persist({ ...snapshot!.data, ...change });
+  const apply = (change: Partial<CalendarState>, alert?: EventAlert) =>
+    persist({ ...snapshot!.data, ...change }, alert);
   const [view, setView] = useState<CalendarView>(preferences.view);
   const [selectedDate, setSelectedDate] = useState(() =>
     preferences.view === "today"
@@ -284,12 +289,15 @@ export default function App() {
     setSelectedEvent(event);
     setSheetMode("view");
   };
-  const saveEvent = async (event: CalendarEvent) => {
-    await apply({
-      events: events.some((e) => e.id === event.id)
-        ? events.map((e) => (e.id === event.id ? event : e))
-        : [...events, event],
-    });
+  const saveEvent = async (event: CalendarEvent, alert?: EventAlert) => {
+    await apply(
+      {
+        events: events.some((e) => e.id === event.id)
+          ? events.map((e) => (e.id === event.id ? event : e))
+          : [...events, event],
+      },
+      alert,
+    );
     setSelectedEvent(event);
     setSheetMode("view");
   };
@@ -374,6 +382,13 @@ export default function App() {
           </span>
         </div>
         <div className="header-actions">
+          <Notifications
+            api={notifications}
+            csrf={snapshot?.csrfToken}
+            events={events}
+            openEvent={openEvent}
+            ready={!!snapshot}
+          />
           <button
             className="header-icon home-screen-button"
             aria-label="Save to Home Screen"
@@ -762,7 +777,10 @@ export default function App() {
             <span>Manage</span>
           </button>
         ) : (
-          <button onClick={() => setShowHomeScreenGuide(true)}>
+          <button
+            aria-label="Save to Home Screen"
+            onClick={() => setShowHomeScreenGuide(true)}
+          >
             <Export />
             <span>Save app</span>
           </button>
@@ -800,6 +818,7 @@ export default function App() {
       )}
       <EventSheet
         event={selectedEvent}
+        feed={notifications.feed}
         streams={streams}
         role={role}
         showCentral={showCentral}
@@ -812,6 +831,11 @@ export default function App() {
       />
       {showSettings && (
         <StreamSettings
+          onNotifications={() => {
+            setShowSettings(false);
+            notifications.setOpen(true);
+            void notifications.refresh();
+          }}
           streams={streams}
           events={events}
           onChange={(next) => apply({ streams: next })}

@@ -17,6 +17,7 @@ interface Props {
   onChange: (streams: Stream[]) => Promise<void>;
   onDelete: (streamId: string, replacementId?: string) => Promise<void>;
   onReset: () => Promise<void>;
+  onNotifications: () => void;
   onClose: () => void;
 }
 
@@ -28,6 +29,7 @@ export default function StreamSettings({
   onChange,
   onDelete,
   onReset,
+  onNotifications,
   onClose,
 }: Props) {
   const [error, setError] = useState("");
@@ -125,6 +127,9 @@ export default function StreamSettings({
               {error}
             </p>
           )}
+          <button className="primary-button" onClick={onNotifications}>
+            Manage notifications
+          </button>
           <h2>Calendar streams</h2>
           <p>
             Change the categories and colors used across the shared calendar.

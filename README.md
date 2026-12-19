@@ -74,7 +74,7 @@ The existing supplied Les Spurs artwork and Fixture/Karu fonts are retained. The
 
 ## Remaining operational work
 
-Configure Vercel/PostgreSQL and your chosen credentials, enter approved events and emergency material, verify the preview against your actual hosted database, and set up database backups. The Spurs.com redirect requires whoever manages that site. Physical iPhone/VoiceOver testing, individual staff accounts/MFA, individual audit attribution, offline availability, notifications, and full recurrence-series editing are not implemented by this change. No production-readiness certification is implied by the test suite.
+Configure Vercel/PostgreSQL and your chosen credentials, enter approved events and emergency material, verify the preview against your actual hosted database, and set up database backups. The Spurs.com redirect requires whoever manages that site. Physical iPhone/VoiceOver testing, individual staff accounts/MFA, individual audit attribution, offline availability, and full recurrence-series editing are not implemented by this change. No production-readiness certification is implied by the test suite.
 
 ## Calendar usability and Home Screen access
 
@@ -91,3 +91,13 @@ Home Screen installs use **GG Calendar** as both the full and compact suggested 
 Opening or selecting Agenda defaults to January 10 before the trip and the current Paris date from January 10 onward (capped at January 31). Explicit date selection and day navigation still allow browsing other dates, and opening an event preserves that selection. Reopening Agenda resets its date while retaining filters and display preferences.
 
 The phone Calendar tab opens Week at January 10–16. Fresh desktop visits default to Week; a saved Month view also reopens as Week so the calendar starts with the trip schedule. Month remains available in the view selector.
+
+## Notifications
+
+Open the bell for the public inbox. On iPhone, open GG Calendar from the Home Screen before enabling push. Push is optional. The bell tracks unread messages on this device. The calendar is public, so leave private travel details out of announcements and lock screen text.
+
+Admins can open Manage notifications in settings or use the bell. Compose sends to all subscribed devices regardless of filters and posts to the inbox. Select Daily briefing to schedule one message per chosen date, defaulting to tomorrow at 7 AM Paris time. Scheduled messages can be canceled. Use Test this device to send a private test after opting in. Accepted counts indicate acceptance by a push provider, not receipt or acknowledgment. Keep established emergency channels in service.
+
+Event alerts and 15, 30 or 60 minute reminders are opt-in. A reminder is removed if the event is canceled, deleted, converted to all-day or moved. Choose another reminder when changing the time. A new reminder replaces the pending one.
+
+The first notification request creates the application’s Web Push keys in PostgreSQL. Keep that database private and backed up. A new key pair requires devices to subscribe again. Vercel Queues runs the delivery worker even with no viewers connected. Each deployment checks the queue using a silent probe. The notices API returns queueReady once the callback succeeds. The local dev server processes due messages when the inbox refreshes. Use the isolated Playwright test database for test broadcasts. Never point a preview or browser test at production data.

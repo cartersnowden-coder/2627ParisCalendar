@@ -20,7 +20,10 @@ import {
   formatTimeRange,
 } from "../utils/time";
 
+import type { EventAlert, Feed } from "../notices";
+import { Preview } from "./Notifications";
 interface Props {
+  feed?: Feed;
   event: CalendarEvent | null;
   streams: Stream[];
   role: Role;
@@ -28,7 +31,7 @@ interface Props {
   mode: "view" | "edit";
   onClose: () => void;
   onEdit: () => void;
-  onSave: (event: CalendarEvent) => Promise<void>;
+  onSave: (event: CalendarEvent, alert?: EventAlert) => Promise<void>;
   saving: boolean;
   onDelete: (eventId: string) => Promise<void>;
 }
@@ -39,6 +42,7 @@ function localInput(iso: string, timeZone: string) {
 
 export default function EventSheet({
   event,
+  feed,
   streams,
   role,
   showCentral,
@@ -50,10 +54,37 @@ export default function EventSheet({
   saving,
 }: Props) {
   const [draft, setDraft] = useState<CalendarEvent | null>(event);
+  const [send, setSend] = useState(false);
+  const [message, setMessage] = useState("");
+  const [remind, setRemind] = useState(false);
+  const [minutes, setMinutes] = useState<15 | 30 | 60>(30);
+  const [reminder, setReminder] = useState("");
+  useEffect(() => {
+    setSend(false);
+    setRemind(false);
+    setMessage("");
+    setReminder("");
+    setMinutes(30);
+  }, [event, mode]);
   const [error, setError] = useState("");
   useEffect(() => setDraft(event), [event]);
   const dialogRef = useNativeDialog(Boolean(event && draft));
   if (!event || !draft) return null;
+  const scheduled = feed?.scheduled?.find(
+    (n) => n.kind === "Reminder" && n.eventId === draft.id,
+  );
+  const canRemind = !draft.allDay && draft.status !== "Canceled";
+  const summary = (
+    draft.title +
+    " · " +
+    formatInTimeZone(
+      draft.startAt,
+      draft.timeZone,
+      draft.allDay ? "EEE, MMM d" : "EEE, MMM d · h:mm a zzz",
+    )
+  ).slice(0, 360);
+  const updateCopy = message.trim() || summary;
+  const reminderCopy = reminder.trim() || summary;
   const requestClose = () => {
     if (saving) return;
     if (
@@ -106,7 +137,25 @@ export default function EventSheet({
     }
     setError("");
     try {
-      await onSave(parsed.data);
+      const schedule = remind && canRemind;
+      if (
+        (send || schedule) &&
+        !confirm(
+          `Publish to the public inbox and all subscribers (${feed?.devices ?? 0} devices currently)?${send ? "\n\nNow · " + updateCopy : ""}${schedule ? "\n\n" + minutes + " minutes before · " + reminderCopy : ""}`,
+        )
+      )
+        return;
+      await onSave(
+        parsed.data,
+        send || schedule
+          ? {
+              eventId: draft.id,
+              message: send ? updateCopy : undefined,
+              minutes: schedule ? minutes : undefined,
+              reminder: schedule ? reminderCopy : undefined,
+            }
+          : undefined,
+      );
     } catch (e) {
       setError(
         e instanceof Error
@@ -393,6 +442,104 @@ export default function EventSheet({
                 onChange={(e) => update("changeNote", e.target.value)}
               />
             </label>
+            <fieldset className="event-notices">
+              <legend>Notifications</legend>
+              {scheduled && (
+                <p>
+                  Reminder scheduled {scheduled.minutes} minutes before the
+                  event.{" "}
+                  {canRemind && draft.startAt === event.startAt
+                    ? "Choose a new reminder to replace it."
+                    : "Saving cancels the previous reminder."}
+                </p>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={send}
+                  disabled={feed?.devices === undefined}
+                  onChange={(e) => setSend(e.target.checked)}
+                />
+                Notify everyone on save
+              </label>
+              {send && (
+                <>
+                  <label>
+                    Update message
+                    <textarea
+                      maxLength={360}
+                      value={message}
+                      placeholder={summary}
+                      onChange={(e) => setMessage(e.target.value)}
+                    />
+                  </label>
+                  <Preview
+                    notice={{
+                      priority: "Important",
+                      kind: "Event update",
+                      title:
+                        draft.status === "Canceled"
+                          ? "Event canceled"
+                          : "Schedule update",
+                      message: updateCopy,
+                    }}
+                  />
+                </>
+              )}
+              {canRemind && (
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={feed?.devices === undefined}
+                    checked={remind}
+                    onChange={(e) => setRemind(e.target.checked)}
+                  />
+                  Send a reminder
+                </label>
+              )}
+              {remind && canRemind && (
+                <>
+                  <label>
+                    Remind everyone
+                    <select
+                      value={minutes}
+                      onChange={(e) =>
+                        setMinutes(Number(e.target.value) as 15 | 30 | 60)
+                      }
+                    >
+                      {[15, 30, 60].map((m) => (
+                        <option key={m} value={m}>
+                          {m} minutes before
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Reminder message
+                    <textarea
+                      maxLength={360}
+                      value={reminder}
+                      placeholder={summary}
+                      onChange={(e) => setReminder(e.target.value)}
+                    />
+                  </label>
+                  <Preview
+                    notice={{
+                      priority: "General",
+                      kind: "Reminder",
+                      title: "Event reminder",
+                      message: reminderCopy,
+                    }}
+                  />
+                </>
+              )}
+              {(send || remind) && (
+                <p>
+                  Visible to everyone with the calendar link. Omit sensitive
+                  details.
+                </p>
+              )}
+            </fieldset>
             {error && (
               <p className="form-error" role="alert">
                 {error}

@@ -38,7 +38,7 @@ test("short week events keep start times visible at desktop and mobile widths", 
     audience: "All staff",
     status: "Confirmed",
   }));
-  await page.route("**/api/calendar?*", (route) =>
+  await page.route("**/api/calendar?action=state", (route) =>
     route.fulfill({
       json: {
         revision: 1,

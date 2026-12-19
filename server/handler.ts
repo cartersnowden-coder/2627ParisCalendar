@@ -1,3 +1,5 @@
+import { notificationApi, eventJobs, wake, dispatch } from "./notifications.js";
+import { eventAlert } from "../src/notices.js";
 import { z } from "zod";
 import { calendarSchema, eventSchema } from "../src/shared.js";
 import { constantEqual, digest, token, verifyPassword } from "./auth.js";
@@ -165,6 +167,31 @@ export function createHandler(database: () => Database, config: () => Config) {
           `${cookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${c.production ? "; Secure" : ""}`;
         return reply(200, { role: "Viewer" });
       }
+      if (
+        [
+          "notices",
+          "announce",
+          "cancel-notice",
+          "subscribe",
+          "unsubscribe",
+          "test-push",
+        ].includes(action)
+      ) {
+        return await notificationApi(
+          db,
+          action,
+          request.method,
+          body,
+          !!session,
+          !!session &&
+            constantEqual(
+              request.headers.get("x-csrf-token") || "",
+              session.csrf,
+            ),
+          c.origin,
+          reply,
+        );
+      }
       if (action !== "state") return reply(404, { error: "Unknown action" });
       if (request.method === "GET") {
         const row = (await db.query("SELECT * FROM calendar_state WHERE id=1"))
@@ -193,6 +220,7 @@ export function createHandler(database: () => Database, config: () => Config) {
         .object({
           revision: z.number().int().nonnegative(),
           data: calendarSchema,
+          alert: eventAlert.optional(),
         })
         .safeParse(await body());
       if (!input.success)
@@ -215,15 +243,42 @@ export function createHandler(database: () => Database, config: () => Config) {
         )
           e.updatedAt = stamp;
       }
+      const alert = input.data.alert;
+      const edited = input.data.data.events.find(
+        (e) => e.id === alert?.eventId,
+      );
+      if (alert && !edited)
+        return reply(400, { error: "Choose a valid event." });
+      const jobs = alert && edited ? eventJobs(edited, alert) : [];
+      if (jobs.some((j) => j.minutes && Date.parse(j.due) <= Date.now()))
+        return reply(400, {
+          error:
+            "That reminder time has passed. Choose a shorter lead time or turn the reminder off.",
+        });
+      for (const job of jobs) await wake(Date.parse(job.due));
       const result = await db.query(
-        `WITH saved AS(UPDATE calendar_state SET data=$1::jsonb,revision=revision+1,updated_at=now() WHERE id=1 AND revision=$2 RETURNING *) , audited AS(INSERT INTO calendar_audit(action,revision) SELECT 'calendar_saved',revision FROM saved) SELECT * FROM saved`,
-        [JSON.stringify(input.data.data), input.data.revision],
+        `WITH saved AS(UPDATE calendar_state SET data=$1::jsonb,revision=revision+1,updated_at=now() WHERE id=1 AND revision=$2 RETURNING *),
+        audited AS(INSERT INTO calendar_audit(action,revision) SELECT 'calendar_saved',revision FROM saved),
+        removed AS(DELETE FROM notices n USING saved s WHERE n.published IS NULL AND n.content->>'kind'='Reminder' AND
+        (n.content->>'eventId'=$3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(s.data->'events') e WHERE e->>'id'=n.content->>'eventId' AND e->>'status'<>'Canceled' AND e->>'allDay'='false' AND (e->>'startAt')::timestamptz=n.due+(n.content->>'minutes')::int*interval '1 minute'))),
+        queued AS(INSERT INTO notices(id,due,content) SELECT j->>'id',(j->>'due')::timestamptz,j-'due'-'id' FROM saved CROSS JOIN jsonb_array_elements($4::jsonb) j ON CONFLICT DO NOTHING)
+        SELECT * FROM saved`,
+        [
+          JSON.stringify(input.data.data),
+          input.data.revision,
+          alert?.minutes ? alert.eventId : null,
+          JSON.stringify(jobs),
+        ],
       );
       if (!result.rows.length)
         return reply(409, {
           error:
             "Someone else updated the calendar. Your changes were not saved. Reload the latest version, then reapply your changes.",
         });
+      if (jobs.some((j) => !j.minutes))
+        await dispatch(db, c.origin).catch(() =>
+          console.error("Alert queued for retry"),
+        );
       const row = result.rows[0];
       return reply(200, {
         revision: row.revision,

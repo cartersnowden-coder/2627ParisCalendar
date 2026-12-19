@@ -8,6 +8,10 @@ import {
   expect,
   vi,
 } from "vitest";
+vi.mock("web-push", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("web-push")>()),
+  sendNotification: vi.fn(),
+}));
 import { PGlite } from "@electric-sql/pglite";
 import { createHandler, configuration, type Config } from "./handler.js";
 import { hashPassword } from "./auth.js";
@@ -337,4 +341,130 @@ describe("configuration diagnostics", () => {
     expect(result.error).toContain("scrypt prefix missing");
     expect(result.error).not.toContain("private-invalid-value");
   });
+});
+
+describe("notifications", () => {
+  beforeEach(async () => {
+    await db.query("TRUNCATE notices,deliveries,push_devices");
+  });
+  const draft = {
+    id: "3497f17c-f94b-4cb7-adc6-a86787c4cf61",
+    title: "Daily briefing",
+    message: "Meet in the lobby",
+    kind: "Daily briefing",
+    priority: "General",
+  };
+  it("restricts publication, hides schedules and prevents duplicate sends", async () => {
+    const { cookie, csrf } = await admin();
+    expect((await call("announce", "POST", draft)).status).toBe(401);
+    expect((await call("announce", "POST", draft, cookie)).status).toBe(403);
+    const planned = {
+      ...draft,
+      due: new Date(Date.now() + 3600000).toISOString(),
+    };
+    expect((await call("announce", "POST", planned, cookie, csrf)).status).toBe(
+      200,
+    );
+    const publicFeed = await (await call("notices")).json();
+    expect(publicFeed.notices).toEqual([]);
+    expect(publicFeed.scheduled).toBeUndefined();
+    expect(
+      (await (await call("notices", "GET", undefined, cookie)).json())
+        .scheduled,
+    ).toHaveLength(1);
+    expect(
+      (await call("cancel-notice", "POST", { id: draft.id }, cookie, csrf))
+        .status,
+    ).toBe(200);
+    for (let i = 0; i < 2; i++)
+      expect((await call("announce", "POST", draft, cookie, csrf)).status).toBe(
+        200,
+      );
+    expect((await (await call("notices")).json()).notices).toHaveLength(1);
+  });
+  it("only queues changes after successful calendar saves and clears canceled reminders", async () => {
+    const { cookie, csrf } = await admin();
+    const { data } = await state(cookie);
+    data.events = [
+      {
+        ...event,
+        startAt: new Date(Date.now() + 7200000).toISOString(),
+        endAt: new Date(Date.now() + 10800000).toISOString(),
+      },
+    ];
+    const alert = { message: "New schedule", minutes: 30, eventId: event.id };
+    const feed = async () =>
+      await (await call("notices", "GET", undefined, cookie)).json();
+    expect(
+      (await call("state", "PUT", { revision: 6, data, alert }, cookie, csrf))
+        .status,
+    ).toBe(409);
+    expect((await feed()).notices).toHaveLength(0);
+    for (const revision of [0, 1])
+      expect(
+        (await call("state", "PUT", { revision, data, alert }, cookie, csrf))
+          .status,
+      ).toBe(200);
+    expect((await feed()).notices).toHaveLength(1);
+    expect((await feed()).scheduled).toHaveLength(1);
+    data.events[0].status = "Canceled";
+    expect(
+      (await call("state", "PUT", { revision: 2, data }, cookie, csrf)).status,
+    ).toBe(200);
+    expect((await feed()).scheduled).toHaveLength(0);
+  });
+  it("rejects endpoints outside browser push services and only tests the requesting device", async () => {
+    const { cookie, csrf } = await admin();
+    const sub = {
+      endpoint: "https://example.com/invalid",
+      keys: { auth: "a".repeat(22), p256dh: "B" + "a".repeat(86) },
+    };
+    expect((await call("subscribe", "POST", sub)).status).toBe(400);
+    sub.endpoint = "https://web.push.apple.com/example";
+    expect((await call("subscribe", "POST", sub)).status).toBe(200);
+    expect((await call("test-push", "POST", sub)).status).toBe(401);
+    const push = await import("web-push");
+    const send = vi
+      .mocked(push.sendNotification)
+      .mockResolvedValue({ statusCode: 201, headers: {}, body: "" });
+    try {
+      expect((await call("test-push", "POST", sub, cookie, csrf)).status).toBe(
+        200,
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      expect((await (await call("notices")).json()).notices).toHaveLength(0);
+      await call("announce", "POST", draft, cookie, csrf);
+      await call("announce", "POST", draft, cookie, csrf);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(
+        (await (await call("notices", "GET", undefined, cookie)).json())
+          .notices[0].accepted,
+      ).toBe(1);
+    } finally {
+      send.mockReset();
+    }
+  });
+});
+
+it("publishes a due briefing once even when two workers run", async () => {
+  const { worker } = await import("./notifications.js");
+  const { cookie, csrf } = await admin();
+  const draft = {
+    id: crypto.randomUUID(),
+    title: "Briefing",
+    message: "Good morning",
+    kind: "Daily briefing",
+    priority: "General",
+    due: new Date(Date.now() + 3600000).toISOString(),
+  };
+  await db.query("TRUNCATE notices,deliveries,push_devices");
+  expect((await call("announce", "POST", draft, cookie, csrf)).status).toBe(
+    200,
+  );
+  await db.query("UPDATE notices SET due=now()-interval '1 second'");
+  await Promise.all([worker(db, origin, 0), worker(db, origin, 0)]);
+  const published = (
+    await db.query("SELECT id FROM notices WHERE published IS NOT NULL")
+  ).rows;
+  expect(published).toEqual([{ id: draft.id }]);
 });

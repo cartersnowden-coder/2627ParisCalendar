@@ -53,7 +53,7 @@ const events = [
   }),
 ];
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/calendar?*", (route) =>
+  await page.route("**/api/calendar?action=state", (route) =>
     route.fulfill({
       json: {
         revision: 1,
