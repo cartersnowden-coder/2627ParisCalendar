@@ -407,3 +407,40 @@ test("Agenda defaults to January 9 before the trip and follows the current Paris
     "2027-01-21",
   );
 });
+
+test("Calendar opens Week on phones and defaults to Week on desktop", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-24");
+  await page
+    .getByRole("navigation", { name: "Primary navigation" })
+    .getByRole("button", { name: "Calendar", exact: true })
+    .click();
+  await expect(page.getByLabel("Calendar view", { exact: true })).toHaveValue(
+    "week",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Jan 10–16", exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByLabel("Calendar view", { exact: true })).toHaveValue(
+    "week",
+  );
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-10",
+  );
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("month");
+  await expect(
+    page.getByRole("heading", { name: "January 2027", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Calendar view", { exact: true })).toHaveValue(
+    "week",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Jan 10–16", exact: true }),
+  ).toBeVisible();
+});

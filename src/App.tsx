@@ -720,7 +720,7 @@ export default function App() {
           className={
             ["three-day", "week", "month"].includes(view) ? "is-active" : ""
           }
-          onClick={() => setView("month")}
+          onClick={() => changeView("week")}
         >
           <CalendarBlank />
           <span>Calendar</span>

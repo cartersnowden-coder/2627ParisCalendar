@@ -1,5 +1,5 @@
 import type { CalendarView } from "./types";
-import { TRIP_START, tripDate } from "./utils/trip";
+import { DEFAULT_WEEK_START, tripDate } from "./utils/trip";
 
 export interface CalendarPreferences {
   view: CalendarView;
@@ -12,8 +12,8 @@ export interface CalendarPreferences {
 export const PREFERENCES_KEY = "les-spurs-calendar-preferences-v1";
 export function readPreferences(): CalendarPreferences {
   const defaults: CalendarPreferences = {
-    view: window.matchMedia("(max-width: 900px)").matches ? "today" : "month",
-    selectedDate: TRIP_START,
+    view: window.matchMedia("(max-width: 900px)").matches ? "today" : "week",
+    selectedDate: DEFAULT_WEEK_START,
     activeStreams: [],
     search: "",
     showCentral: false,
@@ -23,13 +23,18 @@ export function readPreferences(): CalendarPreferences {
     const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
     return {
-      view: ["today", "three-day", "week", "month"].includes(saved.view)
-        ? saved.view
-        : defaults.view,
+      view:
+        saved.view === "month"
+          ? "week"
+          : ["today", "three-day", "week"].includes(saved.view)
+            ? saved.view
+            : defaults.view,
       selectedDate:
-        typeof saved.selectedDate === "string"
-          ? tripDate(saved.selectedDate)
-          : defaults.selectedDate,
+        saved.view === "month"
+          ? DEFAULT_WEEK_START
+          : typeof saved.selectedDate === "string"
+            ? tripDate(saved.selectedDate)
+            : defaults.selectedDate,
       activeStreams: Array.isArray(saved.activeStreams)
         ? saved.activeStreams
             .filter((id: unknown) => typeof id === "string")
