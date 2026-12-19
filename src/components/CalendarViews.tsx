@@ -227,18 +227,7 @@ export function WeekView({
     dates.includes(eventLocalDate(event)),
   );
   const timedEvents = weekEvents.filter((event) => !event.allDay);
-  // Keep one time scale across all days. Zoom the grid for brief bookings
-  // instead of extending any individual card into the next open slot.
-  const shortest = Math.min(
-    60,
-    ...timedEvents.map(
-      (event) => (Date.parse(event.endAt) - Date.parse(event.startAt)) / 60000,
-    ),
-  );
-  const pixelsPerMinute = Math.max(
-    density === "comfortable" ? 1.3 : 1,
-    16 / Math.max(5, shortest),
-  );
+  const pixelsPerMinute = density === "comfortable" ? 1.3 : 1;
   const startMinute = Math.min(
     7 * 60,
     ...timedEvents.map(
@@ -261,7 +250,11 @@ export function WeekView({
   );
   const days = dates.map((date) => {
     const all = sortedDayEvents(weekEvents, date);
-    const lanes = assignOverlapLanes(all.filter((event) => !event.allDay));
+    // Reserve a lane for a one-line label without changing the booking's height.
+    const lanes = assignOverlapLanes(
+      all.filter((event) => !event.allDay),
+      16 / pixelsPerMinute,
+    );
     return {
       date,
       all,
@@ -438,14 +431,20 @@ export function WeekView({
                   return (
                     <button
                       key={event.id}
-                      className={`week-event ${size} ${event.status === "Canceled" ? "is-canceled" : ""}`}
+                      className={`week-event ${size} ${height < 16 ? "is-marker" : ""} ${event.status === "Canceled" ? "is-canceled" : ""}`}
                       style={{
                         top,
                         height,
                         left: `calc(${(lane / laneCount) * 100}% + 3px)`,
                         width: `calc(${100 / laneCount}% - 6px)`,
                         borderLeftColor: stream?.color,
-                        backgroundColor: `color-mix(in srgb, ${stream?.color || "#647D96"} 19%, white)`,
+                        backgroundColor:
+                          height < 16
+                            ? "transparent"
+                            : `color-mix(in srgb, ${stream?.color || "#647D96"} 19%, white)`,
+                        ...(height < 16 && top + 16 > canvasHeight
+                          ? { alignItems: "flex-end" }
+                          : {}),
                       }}
                       onClick={() => onEventClick(event)}
                       aria-label={description}

@@ -4,7 +4,9 @@ function overlaps(a: CalendarEvent, b: CalendarEvent): boolean {
   return Date.parse(a.startAt) < Date.parse(b.endAt) && Date.parse(b.startAt) < Date.parse(a.endAt);
 }
 
-export function assignOverlapLanes(events: CalendarEvent[]): EventLane[] {
+export function assignOverlapLanes(events: CalendarEvent[], labelMinutes = 0): EventLane[] {
+  const laneEnd = (event: CalendarEvent) =>
+    Math.max(Date.parse(event.endAt), Date.parse(event.startAt) + labelMinutes * 60000);
   const sorted = [...events].sort((a, b) => {
     const startDiff = Date.parse(a.startAt) - Date.parse(b.startAt);
     if (startDiff !== 0) return startDiff;
@@ -24,7 +26,7 @@ export function assignOverlapLanes(events: CalendarEvent[]): EventLane[] {
       const start = Date.parse(event.startAt);
       let lane = laneEnds.findIndex((end) => end <= start);
       if (lane === -1) lane = laneEnds.length;
-      laneEnds[lane] = Date.parse(event.endAt);
+      laneEnds[lane] = laneEnd(event);
       return { event, lane, laneCount: 0 };
     });
     const laneCount = laneEnds.length;
@@ -37,7 +39,7 @@ export function assignOverlapLanes(events: CalendarEvent[]): EventLane[] {
     const start = Date.parse(event.startAt);
     if (group.length && start >= groupEnd) flush();
     group.push(event);
-    groupEnd = Math.max(groupEnd, Date.parse(event.endAt));
+    groupEnd = Math.max(groupEnd, laneEnd(event));
   });
   flush();
 

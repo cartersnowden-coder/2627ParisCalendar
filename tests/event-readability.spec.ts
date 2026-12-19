@@ -6,6 +6,13 @@ test("short week events keep start times visible at desktop and mobile widths", 
 }) => {
   const events = [
     {
+      id: "brief",
+      title: "One-minute arrival",
+      startAt: "2027-01-11T16:00:00+01:00",
+      endAt: "2027-01-11T16:01:00+01:00",
+      streamIds: ["staff"],
+    },
+    {
       id: "media",
       title: "Spurs Media Availability",
       startAt: "2027-01-13T12:00:00+01:00",
@@ -64,7 +71,7 @@ test("short week events keep start times visible at desktop and mobile widths", 
   await page.goto("/");
   await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
   await page.getByLabel("Calendar view", { exact: true }).selectOption("week");
-  await expect(page.locator(".week-event")).toHaveCount(4);
+  await expect(page.locator(".week-event")).toHaveCount(5);
   for (const width of [375, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1100 });
     for (const event of events) {
@@ -97,7 +104,9 @@ test("short week events keep start times visible at desktop and mobile widths", 
             textRect.left >= blockRect.left,
         };
       });
-      expect(bounds.inside).toBe(true);
+      if (event.id === "brief") {
+        await expect(block).toHaveClass(/is-marker/);
+      } else expect(bounds.inside).toBe(true);
       expect(bounds.separate).toBe(true);
       expect(bounds.minutes).toBeCloseTo(
         (Date.parse(event.endAt) - Date.parse(event.startAt)) / 60000,
@@ -122,6 +131,7 @@ test("short week events keep start times visible at desktop and mobile widths", 
       });
     await expect(slot).toHaveCount(1);
     const rect = (await media.boundingBox())!;
+    expect(rect.height).toBe(density === "compact" ? 30 : 39);
     expect(
       Math.abs(rect.y + rect.height - (await slot.boundingBox())!.y),
     ).toBeLessThan(1);

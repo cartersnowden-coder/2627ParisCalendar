@@ -3100,6 +3100,25 @@ body,
   align-items: center;
   gap: 5px;
 }
+.week-event.is-marker {
+  border: 0;
+  border-left: 5px solid;
+  border-radius: 0;
+  overflow: visible;
+  align-items: flex-start;
+}
+.week-event.is-marker::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 0;
+  height: 6px;
+  border-left: inherit;
+  border-radius: 3px;
+}
+.week-event.is-marker strong {
+  pointer-events: none;
+}
 .week-event:focus {
   outline-offset: -2px;
 }
