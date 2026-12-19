@@ -9,7 +9,7 @@ import {
 import type { CalendarEvent, Stream } from "../types";
 import { defaultStreams } from "../defaults";
 import { assignOverlapLanes } from "../utils/overlap";
-import { TRIP_START, tripDates } from "../utils/trip";
+import { TRIP_START, TRIP_END, tripDates, tripWeekDates } from "../utils/trip";
 import {
   eventLocalDate,
   formatCentralSecondary,
@@ -193,7 +193,7 @@ export function WeekView({
   onDayClick,
   now = new Date().toISOString(),
 }: ViewProps) {
-  const dates = tripDates(selectedDate, 7);
+  const dates = tripWeekDates(selectedDate);
   const weekEvents = events.filter((event) =>
     dates.includes(eventLocalDate(event)),
   );
@@ -300,12 +300,13 @@ export function WeekView({
           </div>
           {days.map(({ date, all, allDay, lanes }) => (
             <article
-              className={`week-day ${date === selectedDate ? "is-selected" : ""}`}
+              className={`week-day ${date === selectedDate ? "is-selected" : ""} ${date < TRIP_START || date > TRIP_END ? "is-outside-trip" : ""}`}
               key={date}
             >
               <header>
                 <button
                   onClick={() => onDayClick(date)}
+                  disabled={date < TRIP_START || date > TRIP_END}
                   aria-label={`Open ${date} agenda`}
                   aria-current={date === selectedDate ? "date" : undefined}
                 >

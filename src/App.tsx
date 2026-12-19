@@ -38,7 +38,14 @@ import type { CalendarEvent, CalendarView } from "./types";
 
 import { eventLocalDate } from "./utils/time";
 import { deleteStreamSafely } from "./utils/streams";
-import { TRIP_START, TRIP_END, tripDate, tripDates } from "./utils/trip";
+import {
+  TRIP_START,
+  TRIP_END,
+  DEFAULT_WEEK_START,
+  tripDate,
+  tripDates,
+  tripWeekDates,
+} from "./utils/trip";
 
 const blankEvent = (date: string): CalendarEvent => ({
   id: crypto.randomUUID(),
@@ -219,10 +226,14 @@ export default function App() {
     setActiveStreams([]);
     setSearch("");
   };
-  const rangeDates = tripDates(
-    selectedDate,
-    view === "week" ? 7 : view === "three-day" ? 3 : 1,
-  );
+  const changeView = (next: CalendarView) => {
+    if (next === "week") setSelectedDate(DEFAULT_WEEK_START);
+    setView(next);
+  };
+  const rangeDates =
+    view === "week"
+      ? tripWeekDates(selectedDate)
+      : tripDates(selectedDate, view === "three-day" ? 3 : 1);
   const rangeStart = rangeDates[0];
   const rangeEnd = rangeDates[rangeDates.length - 1];
   const rangeLabel =
@@ -230,7 +241,7 @@ export default function App() {
       ? "January 2027"
       : view === "today"
         ? format(parseISO(selectedDate), "EEEE, MMM d")
-        : `${format(parseISO(rangeStart), "MMM d")}–${format(parseISO(rangeEnd), "d")}`;
+        : `${format(parseISO(rangeStart), "MMM d")}–${format(parseISO(rangeEnd), rangeStart.slice(0, 7) === rangeEnd.slice(0, 7) ? "d" : "MMM d")}`;
   const navigationUnit =
     view === "today"
       ? "day"
@@ -243,7 +254,13 @@ export default function App() {
     const days = view === "today" ? 1 : view === "three-day" ? 3 : 7;
     setSelectedDate(
       tripDate(
-        format(addDays(parseISO(selectedDate), direction * days), "yyyy-MM-dd"),
+        format(
+          addDays(
+            parseISO(view === "week" ? rangeStart : selectedDate),
+            direction * days,
+          ),
+          "yyyy-MM-dd",
+        ),
       ),
     );
   };
@@ -419,7 +436,7 @@ export default function App() {
                 <button
                   key={item}
                   className={view === item ? "is-active" : ""}
-                  onClick={() => setView(item)}
+                  onClick={() => changeView(item)}
                 >
                   {item === "today" ? (
                     <List />
@@ -560,7 +577,7 @@ export default function App() {
                   <button
                     className="toolbar-arrow"
                     aria-label={`Previous ${navigationUnit}`}
-                    disabled={view === "month" || rangeStart === TRIP_START}
+                    disabled={view === "month" || rangeStart <= TRIP_START}
                     onClick={() => navigate(-1)}
                   >
                     <CaretLeft size={20} />
@@ -569,7 +586,7 @@ export default function App() {
                   <button
                     className="toolbar-arrow"
                     aria-label={`Next ${navigationUnit}`}
-                    disabled={view === "month" || rangeEnd === TRIP_END}
+                    disabled={view === "month" || rangeEnd >= TRIP_END}
                     onClick={() => navigate(1)}
                   >
                     <CaretRight size={20} />
@@ -594,7 +611,9 @@ export default function App() {
                     <select
                       aria-label="Calendar view"
                       value={view}
-                      onChange={(e) => setView(e.target.value as CalendarView)}
+                      onChange={(e) =>
+                        changeView(e.target.value as CalendarView)
+                      }
                     >
                       <option value="today">Agenda</option>
                       <option value="three-day">3-Day</option>

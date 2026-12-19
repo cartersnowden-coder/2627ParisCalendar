@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tripDate, tripDates } from "./trip";
+import { tripDate, tripDates, tripWeekDates, DEFAULT_WEEK_START } from "./trip";
 
 describe("January 2027 calendar bounds", () => {
   it("keeps dates inside January across month and year boundaries", () => {
@@ -24,5 +24,30 @@ describe("January 2027 calendar bounds", () => {
     ]);
     expect(tripDates("2027-01-31", 7)).toHaveLength(7);
     expect(tripDates("2027-01-31", 7)[0]).toBe("2027-01-25");
+  });
+});
+
+describe("Sunday–Saturday weeks", () => {
+  it("opens the trip week on January 10", () => {
+    expect(tripWeekDates(DEFAULT_WEEK_START)).toEqual([
+      "2027-01-10",
+      "2027-01-11",
+      "2027-01-12",
+      "2027-01-13",
+      "2027-01-14",
+      "2027-01-15",
+      "2027-01-16",
+    ]);
+  });
+  it("anchors any selected weekday to Sunday", () => {
+    expect(tripWeekDates("2027-01-13")[0]).toBe("2027-01-10");
+    expect(tripWeekDates("2027-01-16")[6]).toBe("2027-01-16");
+    expect(tripWeekDates("2027-01-17")[0]).toBe("2027-01-17");
+  });
+  it("preserves full weeks across month boundaries", () => {
+    expect(tripWeekDates("2027-01-01")[0]).toBe("2026-12-27");
+    expect(tripWeekDates("2027-01-01")[6]).toBe("2027-01-02");
+    expect(tripWeekDates("2027-01-31")[0]).toBe("2027-01-31");
+    expect(tripWeekDates("2027-01-31")[6]).toBe("2027-02-06");
   });
 });

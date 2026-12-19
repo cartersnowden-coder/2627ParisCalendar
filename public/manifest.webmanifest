@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "2027 Global Games Calendar",
-  "short_name": "2027 Games",
+  "name": "GG Calendar",
+  "short_name": "GG Calendar",
   "description": "The shared Global Games operations schedule.",
   "start_url": "/",
   "scope": "/",

@@ -2873,3 +2873,10 @@ textarea {
 .compact-event > small {
   color: #425042;
 }
+
+.week-day.is-outside-trip {
+  background: #f2f4f1;
+}
+.week-day.is-outside-trip > header {
+  background: #e9ede9;
+}

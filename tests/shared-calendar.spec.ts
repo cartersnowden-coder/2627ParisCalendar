@@ -165,12 +165,12 @@ test("readable layouts and navigation confined to January 2027", async ({
     page.getByRole("heading", { name: "January 2027", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Calendar view", { exact: true }).selectOption("week");
-  await expect(page.getByRole("heading", { name: "Jan 25–31" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jan 10–16" })).toBeVisible();
   await page.getByLabel("Calendar view", { exact: true }).selectOption("month");
   await expect(
     page.getByRole("heading", { name: "January 2027", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
-    "2027-01-31",
+    "2027-01-10",
   );
 });

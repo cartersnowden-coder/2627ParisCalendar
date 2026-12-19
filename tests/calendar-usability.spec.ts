@@ -140,6 +140,8 @@ test("readable views fit the page, show all-day events, and separate short adjac
       await page
         .getByLabel("Calendar view", { exact: true })
         .selectOption(view);
+      if (view === "week")
+        await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -245,11 +247,11 @@ test("Home Screen guide and icon metadata are available", async ({
   );
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest.display).toBe("standalone");
-  expect(manifest.name).toBe("2027 Global Games Calendar");
-  expect(manifest.short_name).toBe("2027 Games");
+  expect(manifest.name).toBe("GG Calendar");
+  expect(manifest.short_name).toBe("GG Calendar");
   await expect(
     page.locator('meta[name="apple-mobile-web-app-title"]'),
-  ).toHaveAttribute("content", "2027 Global Games Calendar");
+  ).toHaveAttribute("content", "GG Calendar");
   for (const path of [
     "/apple-touch-icon.png",
     ...manifest.icons.map((icon: { src: string }) => icon.src),
@@ -270,10 +272,13 @@ test("calendar views and install guide meet automated contrast and accessibility
       await page
         .getByRole("button", { name: "Save to Home Screen", exact: true })
         .click();
-    else
+    else {
       await page
         .getByLabel("Calendar view", { exact: true })
         .selectOption(view);
+      if (view === "week")
+        await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
+    }
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
       .analyze();
@@ -283,4 +288,72 @@ test("calendar views and install guide meet automated contrast and accessibility
     }));
     expect(violations).toEqual([]);
   }
+});
+
+test("Week opens January 10 and keeps Sunday–Saturday boundaries through navigation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-25");
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("week");
+  await expect(
+    page.getByRole("heading", { name: "Jan 10–16", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-10",
+  );
+  await expect(page.locator(".week-day > header span")).toHaveText([
+    "Sun",
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+  ]);
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Jan 17–23", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Previous week", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Jan 10–16", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Previous week", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Jan 3–9", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".calendar-summary")).toContainText("6 events");
+  await page
+    .getByRole("button", { name: "Previous week", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Dec 27–Jan 2", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Previous week", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Open 2026-12-27 agenda", exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-31");
+  await expect(
+    page.getByRole("heading", { name: "Jan 31–Feb 6", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Next week", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Open 2027-02-01 agenda", exact: true }),
+  ).toBeDisabled();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Jan 10–16", exact: true }),
+  ).toBeVisible();
 });
