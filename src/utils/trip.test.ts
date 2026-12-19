@@ -59,20 +59,20 @@ describe("Sunday–Saturday weeks", () => {
 });
 
 describe("Agenda default date", () => {
-  it("opens January 9 before the trip", () => {
+  it("opens January 10 before the trip", () => {
     expect(defaultAgendaDate(new Date("2026-12-18T18:00:00Z"))).toBe(
-      "2027-01-09",
+      "2027-01-10",
     );
-    expect(defaultAgendaDate(new Date("2027-01-08T22:59:00Z"))).toBe(
-      "2027-01-09",
+    expect(defaultAgendaDate(new Date("2027-01-09T22:59:00Z"))).toBe(
+      "2027-01-10",
     );
   });
   it("uses the current trip day in Paris, regardless of device time zone", () => {
     expect(defaultAgendaDate(new Date("2027-01-09T12:00:00Z"))).toBe(
-      "2027-01-09",
-    );
-    expect(defaultAgendaDate(new Date("2027-01-09T23:01:00Z"))).toBe(
       "2027-01-10",
+    );
+    expect(defaultAgendaDate(new Date("2027-01-10T23:01:00Z"))).toBe(
+      "2027-01-11",
     );
     expect(defaultAgendaDate(new Date("2027-01-15T12:00:00Z"))).toBe(
       "2027-01-15",

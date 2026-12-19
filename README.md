@@ -88,6 +88,6 @@ Browser regression checks use isolated ports 5185 (frontend) and 3002 (test API)
 
 Home Screen installs use **GG Calendar** as both the full and compact suggested name. Selecting Week opens January 10–16. Week browsing and date selection use complete Sunday–Saturday weeks; adjacent December/February dates are shown at month boundaries, with out-of-trip day buttons disabled. The other views keep their January bounds.
 
-Opening or selecting Agenda defaults to January 9 before the trip and the current Paris date from January 9 onward (capped at January 31). Explicit date selection and day navigation still allow browsing other dates, and opening an event preserves that selection. Reopening Agenda resets its date while retaining filters and display preferences.
+Opening or selecting Agenda defaults to January 10 before the trip and the current Paris date from January 10 onward (capped at January 31). Explicit date selection and day navigation still allow browsing other dates, and opening an event preserves that selection. Reopening Agenda resets its date while retaining filters and display preferences.
 
 The phone Calendar tab opens Week at January 10–16. Fresh desktop visits default to Week; a saved Month view also reopens as Week so the calendar starts with the trip schedule. Month remains available in the view selector.

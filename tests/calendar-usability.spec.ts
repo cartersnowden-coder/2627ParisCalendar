@@ -105,7 +105,7 @@ test("phone agenda keeps filters while opening events and resets its default dat
   await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
   await page.reload();
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
-    "2027-01-09",
+    "2027-01-10",
   );
   await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
   await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
@@ -389,12 +389,12 @@ test("Week opens January 10 and keeps Sunday–Saturday boundaries through navig
   ).toBeVisible();
 });
 
-test("Agenda defaults to January 9 before the trip and follows the current Paris day", async ({
+test("Agenda defaults to January 10 before the trip and follows the current Paris day", async ({
   page,
 }) => {
   for (const [instant, expected] of [
-    ["2026-12-18T18:00:00Z", "2027-01-09"],
-    ["2027-01-09T12:00:00Z", "2027-01-09"],
+    ["2026-12-18T18:00:00Z", "2027-01-10"],
+    ["2027-01-09T12:00:00Z", "2027-01-10"],
     ["2027-01-09T23:05:00Z", "2027-01-10"],
     ["2027-01-15T12:00:00Z", "2027-01-15"],
   ]) {

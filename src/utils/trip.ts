@@ -4,7 +4,7 @@ import { addDays, format, parseISO, startOfWeek } from "date-fns";
 export const TRIP_START = "2027-01-01";
 export const TRIP_END = "2027-01-31";
 export const DEFAULT_WEEK_START = "2027-01-10";
-export const DEFAULT_AGENDA_START = "2027-01-09";
+export const DEFAULT_AGENDA_START = "2027-01-10";
 export function defaultAgendaDate(now = new Date()) {
   const today = formatInTimeZone(now, "Europe/Paris", "yyyy-MM-dd");
   return today < DEFAULT_AGENDA_START ? DEFAULT_AGENDA_START : tripDate(today);
