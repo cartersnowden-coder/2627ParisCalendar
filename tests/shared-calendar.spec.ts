@@ -5,7 +5,7 @@ test("public readers and signed-in admin share durable events", async ({
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Friday, Jan 1", exact: true }),
+    page.getByRole("heading", { name: "Saturday, Jan 9", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Add event", exact: true }),
@@ -140,7 +140,7 @@ test("readable layouts and navigation confined to January 2027", async ({
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByLabel("Calendar view", { exact: true }).selectOption("today");
   await expect(
-    page.getByRole("heading", { name: "Friday, Jan 1", exact: true }),
+    page.getByRole("heading", { name: "Saturday, Jan 9", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Date", { exact: true })).toHaveAttribute(
     "min",
@@ -150,6 +150,7 @@ test("readable layouts and navigation confined to January 2027", async ({
     "max",
     "2027-01-31",
   );
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-01");
   await expect(
     page.getByRole("button", { name: "Previous day", exact: true }),
   ).toBeDisabled();

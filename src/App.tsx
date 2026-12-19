@@ -42,6 +42,7 @@ import {
   TRIP_START,
   TRIP_END,
   DEFAULT_WEEK_START,
+  defaultAgendaDate,
   tripDate,
   tripDates,
   tripWeekDates,
@@ -121,7 +122,11 @@ export default function App() {
   const apply = (change: Partial<CalendarState>) =>
     persist({ ...snapshot!.data, ...change });
   const [view, setView] = useState<CalendarView>(preferences.view);
-  const [selectedDate, setSelectedDate] = useState(preferences.selectedDate);
+  const [selectedDate, setSelectedDate] = useState(() =>
+    preferences.view === "today"
+      ? defaultAgendaDate()
+      : preferences.selectedDate,
+  );
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
     null,
   );
@@ -228,6 +233,7 @@ export default function App() {
   };
   const changeView = (next: CalendarView) => {
     if (next === "week") setSelectedDate(DEFAULT_WEEK_START);
+    if (next === "today") setSelectedDate(defaultAgendaDate());
     setView(next);
   };
   const rangeDates =
@@ -696,7 +702,7 @@ export default function App() {
               role={role}
               onChange={(sections) => apply({ emergencySections: sections })}
               onReset={() => Promise.resolve()}
-              onReturn={() => setView("today")}
+              onReturn={() => changeView("today")}
             />
           )}
         </section>
@@ -705,7 +711,7 @@ export default function App() {
       <nav className="bottom-nav" aria-label="Primary navigation">
         <button
           className={view === "today" ? "is-active" : ""}
-          onClick={() => setView("today")}
+          onClick={() => changeView("today")}
         >
           <List />
           <span>Agenda</span>

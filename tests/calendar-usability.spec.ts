@@ -65,7 +65,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("phone agenda keeps filters, date, and view while opening events and reloading", async ({
+test("phone agenda keeps filters while opening events and resets its default date on reload", async ({
   page,
 }) => {
   await page.goto("/");
@@ -105,8 +105,9 @@ test("phone agenda keeps filters, date, and view while opening events and reload
   await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
   await page.reload();
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
-    "2027-01-08",
+    "2027-01-09",
   );
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
   await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
   await expect(
     page.getByRole("checkbox", { name: "Also show CT", exact: true }),
@@ -140,7 +141,7 @@ test("readable views fit the page, show all-day events, and separate short adjac
       await page
         .getByLabel("Calendar view", { exact: true })
         .selectOption(view);
-      if (view === "week")
+      if (view === "week" || view === "today")
         await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
       expect(
         await page.evaluate(
@@ -276,7 +277,7 @@ test("calendar views and install guide meet automated contrast and accessibility
       await page
         .getByLabel("Calendar view", { exact: true })
         .selectOption(view);
-      if (view === "week")
+      if (view === "week" || view === "today")
         await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
     }
     const results = await new AxeBuilder({ page })
@@ -356,4 +357,53 @@ test("Week opens January 10 and keeps Sunday–Saturday boundaries through navig
   await expect(
     page.getByRole("heading", { name: "Jan 10–16", exact: true }),
   ).toBeVisible();
+});
+
+test("Agenda defaults to January 9 before the trip and follows the current Paris day", async ({
+  page,
+}) => {
+  for (const [instant, expected] of [
+    ["2026-12-18T18:00:00Z", "2027-01-09"],
+    ["2027-01-09T12:00:00Z", "2027-01-09"],
+    ["2027-01-09T23:05:00Z", "2027-01-10"],
+    ["2027-01-15T12:00:00Z", "2027-01-15"],
+  ]) {
+    await page.clock.setFixedTime(new Date(instant));
+    await page.goto("/");
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+      expected,
+    );
+    await page
+      .getByLabel("Calendar view", { exact: true })
+      .selectOption("month");
+    await page.getByLabel("Date", { exact: true }).fill("2027-01-25");
+    await page
+      .getByLabel("Calendar view", { exact: true })
+      .selectOption("today");
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+      expected,
+    );
+    await page.getByLabel("Date", { exact: true }).fill("2027-01-24");
+    await page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("button", { name: "Agenda", exact: true })
+      .click();
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+      expected,
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByLabel("Date", { exact: true }).fill("2027-01-24");
+    await page.getByRole("button", { name: "Agenda", exact: true }).click();
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+      expected,
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+  }
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("month");
+  await page
+    .getByRole("button", { name: "Open 2027-01-21 agenda", exact: true })
+    .click();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "2027-01-21",
+  );
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { tripDate, tripDates, tripWeekDates, DEFAULT_WEEK_START } from "./trip";
+import {
+  tripDate,
+  tripDates,
+  tripWeekDates,
+  DEFAULT_WEEK_START,
+  defaultAgendaDate,
+} from "./trip";
 
 describe("January 2027 calendar bounds", () => {
   it("keeps dates inside January across month and year boundaries", () => {
@@ -49,5 +55,32 @@ describe("Sunday–Saturday weeks", () => {
     expect(tripWeekDates("2027-01-01")[6]).toBe("2027-01-02");
     expect(tripWeekDates("2027-01-31")[0]).toBe("2027-01-31");
     expect(tripWeekDates("2027-01-31")[6]).toBe("2027-02-06");
+  });
+});
+
+describe("Agenda default date", () => {
+  it("opens January 9 before the trip", () => {
+    expect(defaultAgendaDate(new Date("2026-12-18T18:00:00Z"))).toBe(
+      "2027-01-09",
+    );
+    expect(defaultAgendaDate(new Date("2027-01-08T22:59:00Z"))).toBe(
+      "2027-01-09",
+    );
+  });
+  it("uses the current trip day in Paris, regardless of device time zone", () => {
+    expect(defaultAgendaDate(new Date("2027-01-09T12:00:00Z"))).toBe(
+      "2027-01-09",
+    );
+    expect(defaultAgendaDate(new Date("2027-01-09T23:01:00Z"))).toBe(
+      "2027-01-10",
+    );
+    expect(defaultAgendaDate(new Date("2027-01-15T12:00:00Z"))).toBe(
+      "2027-01-15",
+    );
+  });
+  it("stays within the calendar after January", () => {
+    expect(defaultAgendaDate(new Date("2027-02-01T12:00:00Z"))).toBe(
+      "2027-01-31",
+    );
   });
 });
