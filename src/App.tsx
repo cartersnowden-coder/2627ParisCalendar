@@ -36,6 +36,7 @@ import EmergencyPage from "./components/EmergencyPage";
 import { DESKTOP_VIEW_ORDER } from "./navigation";
 import type { CalendarEvent, CalendarView } from "./types";
 
+import { useBackground } from "./backgrounds";
 import { LaunchIntro } from "./components/LaunchIntro";
 import { eventLocalDate } from "./utils/time";
 import { deleteStreamSafely } from "./utils/streams";
@@ -66,6 +67,7 @@ const blankEvent = (date: string): CalendarEvent => ({
 });
 
 export default function App() {
+  const background = useBackground();
   const [preferences] = useState(readPreferences);
   const [showHomeScreenGuide, setShowHomeScreenGuide] = useState(false);
   const [density, setDensity] = useState(preferences.density);
@@ -335,8 +337,19 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
-      {!loadError && <LaunchIntro />}
+    <div
+      className="app-shell"
+      data-background={background}
+      style={
+        {
+          "--trip-photo":
+            background === "court"
+              ? "none"
+              : `url("/backgrounds/${background}.jpg")`,
+        } as React.CSSProperties
+      }
+    >
+      {!loadError && <LaunchIntro key={background} />}
       <a className="skip-link" href="#calendar-content">
         Skip to calendar
       </a>

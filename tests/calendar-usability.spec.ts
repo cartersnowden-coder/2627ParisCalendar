@@ -475,7 +475,7 @@ test("Calendar opens Week on phones and defaults to Week on desktop", async ({
   ).toBeVisible();
 });
 
-test("intro plays once, respects reduced motion and leaves the agenda usable", async ({
+test("opening backgrounds rotate, respect reduced motion and leave the agenda usable", async ({
   page,
 }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -493,11 +493,12 @@ test("intro plays once, respects reduced motion and leaves the agenda usable", a
   await page.reload();
   await expect(page.locator(".trip-clocks")).toBeVisible();
   await expect(page.locator(".launch")).toHaveCount(0);
-  await page.evaluate(() => sessionStorage.clear());
+  const shell = page.locator(".app-shell");
+  const current = await shell.getAttribute("data-background");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await expect(page.locator(".trip-clocks")).toBeVisible();
-  expect(
-    await page.evaluate(() => sessionStorage.getItem("gg-intro-seen")),
-  ).toBeNull();
+  await expect(shell).not.toHaveAttribute("data-background", current!);
+  await expect(page.locator(".launch")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.locator(".brand-header")).toBeInViewport({ ratio: 0.99 });
 });

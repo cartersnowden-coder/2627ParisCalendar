@@ -642,3 +642,33 @@ body,
   font: inherit;
   margin: 0;
 }
+
+/* Only the selected photograph is fetched. Keep text on an opaque base while it loads. */
+.brand-header {
+  background:
+    linear-gradient(90deg, #091323e8, #091323ab 50%, #091323e0),
+    var(--trip-photo) center 42% / cover,
+    #101722;
+}
+.app-shell:not([data-background="court"]) .launch {
+  background:
+    radial-gradient(ellipse at center, #060d1bba, #060d1b66 70%),
+    var(--trip-photo) center / cover,
+    #101216;
+}
+.app-shell:not([data-background="court"]) .launch-lockup {
+  filter: drop-shadow(0 2px 8px #0009);
+}
+@media (max-width: 900px), (display-mode: standalone) {
+  .brand-header {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  html {
+    scroll-padding-top: calc(130px + env(safe-area-inset-top, 0px));
+  }
+}

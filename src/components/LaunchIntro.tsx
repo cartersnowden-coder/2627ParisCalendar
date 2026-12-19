@@ -1,27 +1,11 @@
 import { useEffect, useState } from "react";
 
-const key = "gg-intro-seen";
-
-function shouldPlay() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-    return false;
-  try {
-    return !sessionStorage.getItem(key);
-  } catch {
-    return false;
-  }
-}
-
 export function LaunchIntro() {
-  const [visible, setVisible] = useState(shouldPlay);
+  const [visible, setVisible] = useState(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   useEffect(() => {
     if (!visible) return;
-    try {
-      sessionStorage.setItem(key, "1");
-    } catch {
-      setVisible(false);
-      return;
-    }
     const dismiss = () => setVisible(false);
     const timer = window.setTimeout(dismiss, 1250);
     window.addEventListener("keydown", dismiss);
