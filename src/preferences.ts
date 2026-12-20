@@ -7,6 +7,7 @@ export interface CalendarPreferences {
   activeStreams: string[];
   search: string;
   showCentral: boolean;
+  showManchester: boolean;
   density: "comfortable" | "compact";
 }
 export const PREFERENCES_KEY = "les-spurs-calendar-preferences-v1";
@@ -17,6 +18,7 @@ export function readPreferences(): CalendarPreferences {
     activeStreams: [],
     search: "",
     showCentral: false,
+    showManchester: false,
     density: "comfortable",
   };
   try {
@@ -43,6 +45,7 @@ export function readPreferences(): CalendarPreferences {
       search:
         typeof saved.search === "string" ? saved.search.slice(0, 500) : "",
       showCentral: saved.showCentral === true,
+      showManchester: saved.showManchester === true,
       density: saved.density === "compact" ? "compact" : "comfortable",
     };
   } catch {

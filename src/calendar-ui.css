@@ -47,6 +47,7 @@ body,
   gap: 2px;
 }
 .trip-clocks b {
+  white-space: nowrap;
   margin: 0;
   color: white;
   font-size: 15px;
@@ -137,7 +138,7 @@ body,
     max-height: max(400px, calc(100dvh - 278px));
   }
 }
-@media (max-width: 1199px) {
+@media (max-width: 1599px) {
   .brand-header {
     flex-wrap: wrap;
     padding-bottom: 0;
@@ -199,6 +200,13 @@ body,
 .agenda-owner,
 .stream-name {
   color: var(--muted);
+}
+.time-options {
+  display: flex;
+  gap: 18px;
+}
+.ct-short {
+  display: none;
 }
 .central-toggle input {
   accent-color: var(--blue);
@@ -382,7 +390,18 @@ body,
     gap: 4px;
   }
   .trip-clocks span:not(.access-mode) {
-    gap: 4px;
+    display: grid;
+    gap: 1px;
+    text-align: center;
+  }
+  .trip-clocks span:first-child {
+    text-align: left;
+  }
+  .trip-clocks span:nth-child(3) {
+    text-align: right;
+  }
+  .trip-clocks b {
+    font-size: clamp(11px, 3.3vw, 13px);
   }
   .calendar-main {
     padding: 12px 14px 28px;
@@ -435,8 +454,21 @@ body,
   .view-picker {
     grid-area: 3/2;
   }
-  .mobile-toolbar .central-toggle {
+  .time-options {
     grid-area: 4/1;
+    flex-direction: column;
+    gap: 0;
+  }
+  .ct-short {
+    display: inline;
+  }
+  .ct-long {
+    display: none;
+  }
+  .time-options .central-toggle {
+    min-height: 34px;
+    white-space: normal;
+    gap: 4px;
     font-size: 13px;
   }
   .density-picker {
@@ -595,8 +627,10 @@ body,
   .view-picker {
     grid-area: 4/1;
   }
-  .mobile-toolbar .central-toggle {
+  .time-options {
     grid-area: 5/1/6/-1;
+    flex-direction: row;
+    justify-content: space-between;
   }
   .brand-lockup {
     gap: 4px;

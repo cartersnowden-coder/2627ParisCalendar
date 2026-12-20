@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../types";
 import {
   eventLocalDate,
-  formatCentralSecondary,
+  secondaryTimes,
   formatEventTime,
   formatFlight,
 } from "./time";
@@ -62,15 +62,33 @@ describe("event-local time formatting", () => {
   });
 
   it("labels optional central time secondarily", () => {
-    expect(formatCentralSecondary(flight)).toBe("4:20 AM CT");
+    expect(secondaryTimes(flight, ["Manchester", "San Antonio"])).toEqual([
+      "4:20 AM CT",
+    ]);
   });
   it("includes the Central date when it differs from the event-local date", () => {
     expect(
-      formatCentralSecondary({
-        ...flight,
-        startAt: "2027-01-21T02:30:00+01:00",
-        timeZone: "Europe/Paris",
-      }),
-    ).toBe("7:30 PM CT · Wed, Jan 20");
+      secondaryTimes(
+        {
+          ...flight,
+          startAt: "2027-01-21T02:30:00+01:00",
+          timeZone: "Europe/Paris",
+        },
+        ["Manchester", "San Antonio"],
+      ),
+    ).toEqual(["1:30 AM GMT", "7:30 PM CT · Wed, Jan 20"]);
+  });
+  it("handles Manchester day changes, summer time and all-day events", () => {
+    const paris = {
+      ...flight,
+      timeZone: "Europe/Paris",
+      startAt: "2027-07-21T00:30:00+02:00",
+    };
+    expect(secondaryTimes(paris, ["Manchester"])).toEqual([
+      "11:30 PM BST · Tue, Jul 20",
+    ]);
+    expect(secondaryTimes({ ...paris, allDay: true }, ["Manchester"])).toEqual(
+      [],
+    );
   });
 });

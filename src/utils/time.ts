@@ -63,11 +63,23 @@ export function formatFlight(
   };
 }
 
-export function formatCentralSecondary(event: CalendarEvent): string {
-  const date = formatEventDate(event.startAt, "America/Chicago");
-  const day =
-    date !== eventLocalDate(event)
-      ? ` · ${formatInTimeZone(event.startAt, "America/Chicago", "EEE, MMM d")}`
-      : "";
-  return `${formatEventTime(event.startAt, "America/Chicago")} CT${day}`;
+export type SecondaryCity = "Manchester" | "San Antonio";
+
+export function secondaryTimes(
+  event: CalendarEvent,
+  cities: SecondaryCity[],
+): string[] {
+  if (event.allDay) return [];
+  return cities
+    .filter((city) => CITY_TIME_ZONES[city] !== event.timeZone)
+    .map((city) => {
+      const zone = CITY_TIME_ZONES[city];
+      const label =
+        city === "Manchester" ? formatZone(event.startAt, zone) : "CT";
+      const day =
+        formatEventDate(event.startAt, zone) === eventLocalDate(event)
+          ? ""
+          : ` · ${formatShortDate(event.startAt, zone)}`;
+      return `${formatEventTime(event.startAt, zone)} ${label}${day}`;
+    });
 }

@@ -77,6 +77,14 @@ test("phone agenda keeps filters while opening events and resets its default dat
   await expect(
     page.locator(".agenda-event").filter({ hasText: "Early transfer" }),
   ).toContainText("Tentative");
+  await expect(page.locator(".trip-clocks")).toContainText("Manchester");
+  const manchester = page.getByRole("checkbox", {
+    name: "Also show Manchester",
+  });
+  await manchester.check();
+  await expect(
+    page.locator(".agenda-event").filter({ hasText: "Early transfer" }),
+  ).toContainText("1:30 AM GMT");
   await page
     .getByRole("checkbox", { name: "Also show CT", exact: true })
     .check();
@@ -101,9 +109,11 @@ test("phone agenda keeps filters while opening events and resets its default dat
   );
   await page.locator(".agenda-event").click();
   await expect(page.getByRole("dialog")).toContainText("Changed");
+  await expect(page.getByRole("dialog")).toContainText("8:00 AM GMT");
   await page.getByRole("button", { name: "Close event", exact: true }).click();
   await expect(page.getByRole("searchbox")).toHaveValue("Team briefing");
   await page.reload();
+  await expect(manchester).toBeChecked();
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
     "2027-01-10",
   );
@@ -501,4 +511,24 @@ test("opening backgrounds rotate, respect reduced motion and leave the agenda us
   await expect(page.locator(".launch")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(page.locator(".brand-header")).toBeInViewport({ ratio: 0.99 });
+});
+
+test("all three clocks and optional Manchester time fit phone and desktop layouts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Calendar view", { exact: true }).selectOption("week");
+  await page.getByLabel("Also show Manchester").check();
+  for (const width of [320, 375, 402, 901, 1200, 1440, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 874 });
+    await expect(page.locator(".trip-clocks b")).toHaveCount(3);
+    await expect(page.getByLabel("Also show Manchester")).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.body.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: `.local/uk-${width}.png`,
+      clip: { x: 0, y: 0, width, height: width < 900 ? 450 : 300 },
+    });
+  }
 });

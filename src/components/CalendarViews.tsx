@@ -15,7 +15,8 @@ import { assignOverlapLanes } from "../utils/overlap";
 import { TRIP_START, TRIP_END, tripDates, tripWeekDates } from "../utils/trip";
 import {
   eventLocalDate,
-  formatCentralSecondary,
+  secondaryTimes,
+  type SecondaryCity,
   formatEventDate,
   formatEventTime,
   formatZone,
@@ -27,7 +28,7 @@ interface ViewProps {
   events: CalendarEvent[];
   streams: Stream[];
   selectedDate: string;
-  showCentral: boolean;
+  secondaryCities: SecondaryCity[];
   density?: "comfortable" | "compact";
   onEventClick: (event: CalendarEvent) => void;
   onDayClick: (date: string) => void;
@@ -105,7 +106,7 @@ function zoneLabel(event: CalendarEvent) {
 function eventDescription(
   event: CalendarEvent,
   streams: Stream[],
-  showCentral: boolean,
+  secondaryCities: SecondaryCity[],
 ) {
   return [
     event.allDay
@@ -116,7 +117,7 @@ function eventDescription(
     event.location,
     categoryLabel(event, streams),
     event.status,
-    showCentral && !event.allDay ? formatCentralSecondary(event) : "",
+    ...secondaryTimes(event, secondaryCities),
   ]
     .filter(Boolean)
     .join(", ");
@@ -140,7 +141,7 @@ export function TodayView({
   events,
   streams,
   selectedDate,
-  showCentral,
+  secondaryCities,
   onEventClick,
   onDayClick,
   now = new Date().toISOString(),
@@ -202,13 +203,11 @@ export function TodayView({
                 <span className="agenda-time">
                   <strong>{startLabel(event)}</strong>
                   <small>{zoneLabel(event)}</small>
-                  {showCentral &&
-                    !event.allDay &&
-                    event.timeZone !== "America/Chicago" && (
-                      <small className="secondary-time">
-                        {formatCentralSecondary(event)}
-                      </small>
-                    )}
+                  {secondaryTimes(event, secondaryCities).map((time) => (
+                    <small className="secondary-time" key={time}>
+                      {time}
+                    </small>
+                  ))}
                 </span>
                 <span className="agenda-content">
                   <span className="agenda-title-row">
@@ -251,7 +250,7 @@ export function WeekView({
   onCreate,
   streams,
   selectedDate,
-  showCentral,
+  secondaryCities,
   density = "comfortable",
   onEventClick,
   onDayClick,
@@ -387,10 +386,14 @@ export function WeekView({
                         aria-label={eventDescription(
                           event,
                           streams,
-                          showCentral,
+                          secondaryCities,
                         )}
                         onClick={() => onEventClick(event)}
-                        title={eventDescription(event, streams, showCentral)}
+                        title={eventDescription(
+                          event,
+                          streams,
+                          secondaryCities,
+                        )}
                       >
                         <StreamDots tags={tags} />
                         <strong>{event.title}</strong>
@@ -477,12 +480,11 @@ export function WeekView({
                         : height < 140
                           ? "is-compact"
                           : "";
-                  const central =
-                    showCentral && event.timeZone !== "America/Chicago";
+                  const extraTimes = secondaryTimes(event, secondaryCities);
                   const description = eventDescription(
                     event,
                     streams,
-                    showCentral,
+                    secondaryCities,
                   );
                   return (
                     <button
@@ -510,7 +512,10 @@ export function WeekView({
                         </span>
                       </span>
                       <strong>{event.title}</strong>
-                      {height >= (central ? 84 : 56) &&
+                      {height >=
+                        (extraTimes.length
+                          ? 84 + 16 * (extraTimes.length - 1)
+                          : 56) &&
                         (event.status !== "Confirmed" ? (
                           <EventStatus status={event.status} />
                         ) : (
@@ -518,10 +523,13 @@ export function WeekView({
                             {categoryLabel(event, streams)}
                           </span>
                         ))}
-                      {central && height >= 56 && (
-                        <span className="week-central">
-                          {formatCentralSecondary(event)}
-                        </span>
+                      {extraTimes.map(
+                        (time, index) =>
+                          height >= 56 + index * 16 && (
+                            <span key={time} className="week-central">
+                              {time}
+                            </span>
+                          ),
                       )}
                       {height >= 140 && (
                         <span className="week-event-details">
@@ -570,11 +578,11 @@ export function ThreeDayView(props: ViewProps) {
                     <span>{event.location || "Location to be confirmed"}</span>
                     <small>{categoryLabel(event, props.streams)}</small>
                     <EventStatus status={event.status} />
-                    {props.showCentral &&
-                      !event.allDay &&
-                      event.timeZone !== "America/Chicago" && (
-                        <small>{formatCentralSecondary(event)}</small>
-                      )}
+                    {secondaryTimes(event, props.secondaryCities).map(
+                      (time) => (
+                        <small key={time}>{time}</small>
+                      ),
+                    )}
                   </button>
                 );
               })}
@@ -590,7 +598,7 @@ export function MonthView({
   events,
   streams,
   selectedDate,
-  showCentral,
+  secondaryCities,
   onEventClick,
   onDayClick,
 }: ViewProps) {
@@ -677,11 +685,15 @@ export function MonthView({
                         key={event.id}
                         onClick={() => onEventClick(event)}
                         style={cardColors(tags, 14)}
-                        title={eventDescription(event, streams, showCentral)}
+                        title={eventDescription(
+                          event,
+                          streams,
+                          secondaryCities,
+                        )}
                         aria-label={eventDescription(
                           event,
                           streams,
-                          showCentral,
+                          secondaryCities,
                         )}
                       >
                         <StreamDots tags={tags} />
@@ -691,6 +703,9 @@ export function MonthView({
                             ` ${formatZone(event.startAt, event.timeZone)}`}
                         </span>
                         <strong>{event.title}</strong>
+                        {secondaryTimes(event, secondaryCities).map((time) => (
+                          <small key={time}>{time}</small>
+                        ))}
                         <small>{categoryLabel(event, streams)}</small>
                         <EventStatus status={event.status} />
                       </button>

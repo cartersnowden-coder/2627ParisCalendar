@@ -15,7 +15,8 @@ import { assignedStreams } from "../utils/streams";
 import { eventSchema } from "../shared";
 import {
   CITY_TIME_ZONES,
-  formatCentralSecondary,
+  secondaryTimes,
+  type SecondaryCity,
   formatFlight,
   formatLongDate,
   formatTimeRange,
@@ -28,7 +29,7 @@ interface Props {
   event: CalendarEvent | null;
   streams: Stream[];
   role: Role;
-  showCentral: boolean;
+  secondaryCities: SecondaryCity[];
   mode: "view" | "edit";
   onClose: () => void;
   onEdit: () => void;
@@ -46,7 +47,7 @@ export default function EventSheet({
   feed,
   streams,
   role,
-  showCentral,
+  secondaryCities,
   mode,
   onClose,
   onEdit,
@@ -246,9 +247,9 @@ export default function EventSheet({
               <p>
                 <Clock size={18} />
                 {formatTimeRange(event)}
-                {showCentral && event.timeZone !== "America/Chicago"
-                  ? ` (${formatCentralSecondary(event)})`
-                  : ""}
+                {secondaryTimes(event, secondaryCities).map((time) => (
+                  <span key={time}> ({time})</span>
+                ))}
               </p>
               <p>
                 <MapPin size={18} />

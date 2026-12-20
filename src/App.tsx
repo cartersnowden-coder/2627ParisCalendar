@@ -40,7 +40,11 @@ import { Notifications, useNotices } from "./components/Notifications";
 import type { EventAlert } from "./notices";
 import { useBackground } from "./backgrounds";
 import { LaunchIntro } from "./components/LaunchIntro";
-import { eventLocalDate } from "./utils/time";
+import {
+  CITY_TIME_ZONES,
+  eventLocalDate,
+  type SecondaryCity,
+} from "./utils/time";
 import { deleteStreamSafely } from "./utils/streams";
 import {
   TRIP_START,
@@ -155,6 +159,9 @@ export default function App() {
     if (showFilters) filterPanel.current?.scrollIntoView({ block: "nearest" });
   }, [showFilters]);
   const [showSettings, setShowSettings] = useState(false);
+  const [showManchester, setShowManchester] = useState(
+    preferences.showManchester,
+  );
   const [showCentral, setShowCentral] = useState(preferences.showCentral);
   useEffect(() => {
     if (view !== "emergency")
@@ -164,9 +171,18 @@ export default function App() {
         activeStreams,
         search,
         showCentral,
+        showManchester,
         density,
       });
-  }, [view, selectedDate, activeStreams, search, showCentral, density]);
+  }, [
+    view,
+    selectedDate,
+    activeStreams,
+    search,
+    showCentral,
+    showManchester,
+    density,
+  ]);
 
   useEffect(() => {
     void refresh();
@@ -338,12 +354,15 @@ export default function App() {
     }
   };
 
+  const secondaryCities: SecondaryCity[] = [];
+  if (showManchester) secondaryCities.push("Manchester");
+  if (showCentral) secondaryCities.push("San Antonio");
   const viewProps = {
     now: now.toISOString(),
     events: filteredEvents,
     streams,
     selectedDate,
-    showCentral,
+    secondaryCities,
     density,
     onEventClick: openEvent,
     onDayClick: dayClick,
@@ -375,13 +394,11 @@ export default function App() {
           </div>
         </div>
         <div className="trip-clocks">
-          <span>
-            Paris <b>{formatInTimeZone(now, "Europe/Paris", "EEE h:mm a")}</b>
-          </span>
-          <span>
-            San Antonio{" "}
-            <b>{formatInTimeZone(now, "America/Chicago", "EEE h:mm a")}</b>
-          </span>
+          {Object.entries(CITY_TIME_ZONES).map(([city, zone]) => (
+            <span key={city}>
+              {city} <b>{formatInTimeZone(now, zone, "EEE h:mm a")}</b>
+            </span>
+          ))}
           <span className="access-mode">
             {role === "Admin" ? "Admin editing enabled" : "Read-only"}
           </span>
@@ -619,14 +636,6 @@ export default function App() {
                     Filters
                     {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
                   </button>
-                  <label className="central-toggle">
-                    <input
-                      type="checkbox"
-                      checked={showCentral}
-                      onChange={(e) => setShowCentral(e.target.checked)}
-                    />
-                    Also show CT
-                  </label>
                 </div>
 
                 <div className="search-row">
@@ -640,14 +649,29 @@ export default function App() {
                       onChange={(e) => setSearch(e.target.value)}
                     />
                   </label>
-                  <label className="central-toggle desktop-ct">
-                    <input
-                      type="checkbox"
-                      checked={showCentral}
-                      onChange={(e) => setShowCentral(e.target.checked)}
-                    />
-                    Also show Central Time
-                  </label>
+                  <div
+                    className="time-options"
+                    role="group"
+                    aria-label="Additional event times"
+                  >
+                    <label className="central-toggle">
+                      <input
+                        type="checkbox"
+                        checked={showManchester}
+                        onChange={(e) => setShowManchester(e.target.checked)}
+                      />
+                      Also show Manchester
+                    </label>
+                    <label className="central-toggle">
+                      <input
+                        type="checkbox"
+                        checked={showCentral}
+                        onChange={(e) => setShowCentral(e.target.checked)}
+                      />
+                      Also show <span className="ct-short">CT</span>
+                      <span className="ct-long">Central Time</span>
+                    </label>
+                  </div>
                 </div>
               </div>
               {showFilters && (
@@ -832,7 +856,7 @@ export default function App() {
         feed={notifications.feed}
         streams={streams}
         role={role}
-        showCentral={showCentral}
+        secondaryCities={secondaryCities}
         mode={sheetMode}
         onClose={() => setSelectedEvent(null)}
         onEdit={() => setSheetMode("edit")}
