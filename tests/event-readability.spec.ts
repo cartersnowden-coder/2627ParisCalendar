@@ -185,7 +185,7 @@ test("shared categories retain their colors across calendar views and event deta
   );
   await page.goto("/");
   await expect(page.locator(".launch")).toHaveCount(0);
-  for (const width of [375, 1920]) {
+  for (const width of [375, 402, 1920]) {
     await page.setViewportSize({ width, height: 940 });
     for (const [view, selector] of [
       ["week", ".week-event"],
@@ -205,6 +205,7 @@ test("shared categories retain their colors across calendar views and event deta
         "background-image",
         /linear-gradient.*168, 85, 247.*79, 110, 247/,
       );
+      await expect(card).toHaveCSS("background-size", "8px 100%");
       const dots = card.locator(".stream-dots i");
       await expect(dots).toHaveCount(2);
       await expect(dots.first()).toHaveCSS(
@@ -219,6 +220,27 @@ test("shared categories retain their colors across calendar views and event deta
         await expect(page.locator(".all-day-event .stream-dots i")).toHaveCount(
           2,
         );
+        if (width <= 402) {
+          const grid = page.locator(".week-scroll");
+          for (const left of [350, 10000]) {
+            await grid.evaluate((el, x) => el.scrollTo(x, 360), left);
+            await expect
+              .poll(() => grid.evaluate((el) => el.scrollLeft))
+              .toBeGreaterThan(320);
+            const frame = (await grid.boundingBox())!;
+            const header = (await grid
+              .locator(".time-gutter-header")
+              .boundingBox())!;
+            const hour = (await grid
+              .getByText("1 PM", { exact: true })
+              .first()
+              .boundingBox())!;
+            expect(Math.abs(header.x - frame.x)).toBeLessThan(2);
+            expect(Math.abs(header.y - frame.y)).toBeLessThan(2);
+            expect(Math.abs(hour.x - frame.x)).toBeLessThan(2);
+          }
+          await card.scrollIntoViewIfNeeded();
+        }
         await expect(card).toHaveCSS("height", "39px");
         await expect(dots.first()).toBeVisible();
         const time = await card.locator(".week-event-time").evaluate((el) => {

@@ -716,6 +716,20 @@ body,
 
 /* Multiple categories share the existing left edge. The dots stay out of
    document flow so they cannot change a booking's height or push its time. */
+:is(
+  .agenda-event,
+  .compact-event,
+  .month-event,
+  .all-day-event,
+  .week-event
+):has(> .stream-dots) {
+  --stream-bar-width: 8px;
+}
+:is(.compact-event, .month-event, .all-day-event, .week-event):has(
+  > .stream-dots
+) {
+  border-left-width: var(--stream-bar-width);
+}
 :is(.agenda-event, .compact-event, .month-event, .all-day-event):has(
   > .stream-dots
 ) {
@@ -755,7 +769,7 @@ body,
   display: none;
 }
 
-@container (max-width: 126px) {
+@container (max-width: 122px) {
   .stream-dots {
     display: none;
   }
@@ -772,7 +786,8 @@ body,
 }
 .week-event.is-marker:has(> .stream-dots)::before {
   background-image: inherit;
-  width: 5px;
+  left: calc(-1 * var(--stream-bar-width));
+  width: var(--stream-bar-width);
   border: 0;
 }
 .agenda-event .stream-dots,

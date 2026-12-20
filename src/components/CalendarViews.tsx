@@ -66,7 +66,7 @@ function cardColors(tags: Stream[], tint?: number): CSSProperties {
       backgroundImage: colorBands(tags),
       backgroundOrigin: "border-box",
       backgroundRepeat: "no-repeat",
-      backgroundSize: "5px 100%",
+      backgroundSize: "var(--stream-bar-width) 100%",
     }),
   };
 }
@@ -305,6 +305,8 @@ export function WeekView({
       width: Math.max(120, ...lanes.map((item) => item.laneCount * 132)),
     };
   });
+  const gutterWidth = "64px";
+  const dayWidths = days.map((day) => `max(var(--day-min), ${day.width}px)`);
   const allDayHeight =
     Math.max(0, ...days.map((day) => day.allDay.length)) * 62;
   const parisDate = formatEventDate(now, "Europe/Paris");
@@ -321,7 +323,9 @@ export function WeekView({
         <div
           className="week-grid"
           style={{
-            gridTemplateColumns: `64px ${days.map((day) => `minmax(max(var(--day-min), ${day.width}px), 1fr)`).join(" ")}`,
+            // Keep the sticky gutter inside its containing block through Saturday.
+            minWidth: `calc(${gutterWidth} + ${dayWidths.join(" + ")})`,
+            gridTemplateColumns: `${gutterWidth} ${dayWidths.map((width) => `minmax(${width}, 1fr)`).join(" ")}`,
           }}
         >
           <div className="time-gutter" aria-hidden="true">
