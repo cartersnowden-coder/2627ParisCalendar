@@ -11,6 +11,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { useEffect, useState } from "react";
 import type { CalendarEvent, EventStatus, Role, Stream } from "../types";
 import { useNativeDialog } from "./useNativeDialog";
+import { assignedStreams } from "../utils/streams";
 import { eventSchema } from "../shared";
 import {
   CITY_TIME_ZONES,
@@ -97,9 +98,7 @@ export default function EventSheet({
     onClose();
   };
   const flight = formatFlight(event);
-  const eventStreams = streams.filter((stream) =>
-    event.streamIds.includes(stream.id),
-  );
+  const eventStreams = assignedStreams(event, streams);
 
   const update = <K extends keyof CalendarEvent>(
     key: K,
@@ -291,7 +290,24 @@ export default function EventSheet({
               </div>
               <div>
                 <dt>Streams</dt>
-                <dd>{eventStreams.map((stream) => stream.name).join(", ")}</dd>
+                <dd className="stream-labels">
+                  {eventStreams.length < 2
+                    ? eventStreams[0]?.name
+                    : eventStreams.map((stream) => (
+                        <span
+                          key={stream.id}
+                          style={{
+                            backgroundColor: `color-mix(in srgb, ${stream.color} 12%, white)`,
+                          }}
+                        >
+                          <i
+                            aria-hidden="true"
+                            style={{ backgroundColor: stream.color }}
+                          />
+                          {stream.name}
+                        </span>
+                      ))}
+                </dd>
               </div>
               {event.transportationNotes && (
                 <div>

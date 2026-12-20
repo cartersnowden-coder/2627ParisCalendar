@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { assignedStreams } from "../utils/streams";
+import { useMemo, type CSSProperties } from "react";
 import { busyWindows, openSlots } from "../utils/openSlots";
 import { CalendarBlank, CaretRight, MapPin } from "@phosphor-icons/react";
 import {
@@ -41,12 +42,48 @@ const categoryNames: Record<string, string> = {
   entertainment: "Game presentation",
   security: "Security & facilities",
 };
-function streamFor(event: CalendarEvent, streams: Stream[]) {
-  return streams.find((stream) => stream.id === event.streamIds[0]);
+function colorBands(tags: Stream[]) {
+  if (tags.length < 2) return tags[0]?.color || "#647D96";
+  const stops = tags.map(
+    ({ color }, i) =>
+      `${color} ${(100 * i) / tags.length}% ${(100 * (i + 1)) / tags.length}%`,
+  );
+  return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
+
+function cardColors(tags: Stream[], tint?: number): CSSProperties {
+  const primary = tags[0]?.color || "#647D96";
+  const multi = tags.length > 1;
+  return {
+    borderLeftColor: multi ? "transparent" : tags[0]?.color,
+    ...(tint !== undefined && {
+      backgroundColor: tint
+        ? `color-mix(in srgb, ${primary} ${tint}%, white)`
+        : "transparent",
+    }),
+    ...(multi && {
+      "--dots-space": tags.length <= 8 ? `${tags.length * 11 + 6}px` : "0px",
+      backgroundImage: colorBands(tags),
+      backgroundOrigin: "border-box",
+      backgroundRepeat: "no-repeat",
+      backgroundSize: "5px 100%",
+    }),
+  };
+}
+
+function StreamDots({ tags }: { tags: Stream[] }) {
+  if (tags.length < 2) return null;
+  return (
+    <i aria-hidden="true" className="stream-dots">
+      {tags.map((tag) => (
+        <i key={tag.id} style={{ backgroundColor: tag.color }} />
+      ))}
+    </i>
+  );
+}
+
 function categoryLabel(event: CalendarEvent, streams: Stream[]) {
-  return streams
-    .filter((stream) => event.streamIds.includes(stream.id))
+  return assignedStreams(event, streams)
     .map((stream) =>
       defaultStreams.some(
         (original) =>
@@ -141,7 +178,7 @@ export function TodayView({
       ) : (
         <div className="agenda-list">
           {dayEvents.map((event) => {
-            const stream = streamFor(event, streams);
+            const tags = assignedStreams(event, streams);
             const ongoing =
               !event.allDay &&
               event.status !== "Canceled" &&
@@ -152,10 +189,15 @@ export function TodayView({
                 className={`agenda-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
                 key={event.id}
                 onClick={() => onEventClick(event)}
+                style={tags.length > 1 ? cardColors(tags, 6) : undefined}
               >
+                <StreamDots tags={tags} />
                 <span
                   className="agenda-rail"
-                  style={{ backgroundColor: stream?.color }}
+                  style={{
+                    backgroundColor:
+                      tags.length === 1 ? tags[0].color : undefined,
+                  }}
                 />
                 <span className="agenda-time">
                   <strong>{startLabel(event)}</strong>
@@ -328,20 +370,30 @@ export function WeekView({
               </header>
               {allDayHeight > 0 && (
                 <div className="week-all-day" style={{ height: allDayHeight }}>
-                  {allDay.map((event) => (
-                    <button
-                      className="all-day-event"
-                      key={event.id}
-                      style={{
-                        borderLeftColor: streamFor(event, streams)?.color,
-                      }}
-                      onClick={() => onEventClick(event)}
-                      title={eventDescription(event, streams, showCentral)}
-                    >
-                      <strong>{event.title}</strong>
-                      <EventStatus status={event.status} />
-                    </button>
-                  ))}
+                  {allDay.map((event) => {
+                    const tags = assignedStreams(event, streams);
+                    return (
+                      <button
+                        className="all-day-event"
+                        key={event.id}
+                        style={cardColors(
+                          tags,
+                          tags.length > 1 ? 12 : undefined,
+                        )}
+                        aria-label={eventDescription(
+                          event,
+                          streams,
+                          showCentral,
+                        )}
+                        onClick={() => onEventClick(event)}
+                        title={eventDescription(event, streams, showCentral)}
+                      >
+                        <StreamDots tags={tags} />
+                        <strong>{event.title}</strong>
+                        <EventStatus status={event.status} />
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               <div
@@ -400,7 +452,7 @@ export function WeekView({
                     </div>
                   )}
                 {lanes.map(({ event, lane, laneCount }) => {
-                  const stream = streamFor(event, streams);
+                  const tags = assignedStreams(event, streams);
                   const top =
                     (minutesInLocalDay(event.startAt, event.timeZone) -
                       startMinute) *
@@ -437,11 +489,7 @@ export function WeekView({
                         height,
                         left: `calc(${(lane / laneCount) * 100}% + 3px)`,
                         width: `calc(${100 / laneCount}% - 6px)`,
-                        borderLeftColor: stream?.color,
-                        backgroundColor:
-                          height < 16
-                            ? "transparent"
-                            : `color-mix(in srgb, ${stream?.color || "#647D96"} 19%, white)`,
+                        ...cardColors(tags, height < 16 ? 0 : 19),
                         ...(height < 16 && top + 16 > canvasHeight
                           ? { alignItems: "flex-end" }
                           : {}),
@@ -450,6 +498,7 @@ export function WeekView({
                       aria-label={description}
                       title={description}
                     >
+                      <StreamDots tags={tags} />
                       <span className="week-event-time">
                         {startLabel(event)}{" "}
                         <span className="event-zone">
@@ -501,17 +550,15 @@ export function ThreeDayView(props: ViewProps) {
                 <p className="empty-day">No events scheduled</p>
               )}
               {events.map((event) => {
-                const stream = streamFor(event, props.streams);
+                const tags = assignedStreams(event, props.streams);
                 return (
                   <button
                     className={`compact-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
                     key={event.id}
                     onClick={() => props.onEventClick(event)}
-                    style={{
-                      borderLeftColor: stream?.color,
-                      backgroundColor: `color-mix(in srgb, ${stream?.color || "#647D96"} 10%, white)`,
-                    }}
+                    style={cardColors(tags, 10)}
                   >
+                    <StreamDots tags={tags} />
                     <span className="compact-time">
                       {startLabel(event)} · {zoneLabel(event)}
                     </span>
@@ -583,8 +630,7 @@ export function MonthView({
                     <i
                       key={event.id}
                       style={{
-                        backgroundColor:
-                          streamFor(event, streams)?.color || "#647D96",
+                        background: colorBands(assignedStreams(event, streams)),
                       }}
                     />
                   ))}
@@ -619,28 +665,33 @@ export function MonthView({
                   {format(parseISO(date), "EEEE, MMM d")}
                 </h3>
                 <div className="month-events">
-                  {dayEvents.slice(0, 3).map((event) => (
-                    <button
-                      className={`month-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
-                      key={event.id}
-                      onClick={() => onEventClick(event)}
-                      style={{
-                        borderLeftColor: streamFor(event, streams)?.color,
-                        backgroundColor: `color-mix(in srgb, ${streamFor(event, streams)?.color || "#647D96"} 14%, white)`,
-                      }}
-                      title={eventDescription(event, streams, showCentral)}
-                      aria-label={eventDescription(event, streams, showCentral)}
-                    >
-                      <span>
-                        {startLabel(event)}
-                        {!event.allDay &&
-                          ` ${formatZone(event.startAt, event.timeZone)}`}
-                      </span>
-                      <strong>{event.title}</strong>
-                      <small>{categoryLabel(event, streams)}</small>
-                      <EventStatus status={event.status} />
-                    </button>
-                  ))}
+                  {dayEvents.slice(0, 3).map((event) => {
+                    const tags = assignedStreams(event, streams);
+                    return (
+                      <button
+                        className={`month-event ${event.status === "Canceled" ? "is-canceled" : ""}`}
+                        key={event.id}
+                        onClick={() => onEventClick(event)}
+                        style={cardColors(tags, 14)}
+                        title={eventDescription(event, streams, showCentral)}
+                        aria-label={eventDescription(
+                          event,
+                          streams,
+                          showCentral,
+                        )}
+                      >
+                        <StreamDots tags={tags} />
+                        <span>
+                          {startLabel(event)}
+                          {!event.allDay &&
+                            ` ${formatZone(event.startAt, event.timeZone)}`}
+                        </span>
+                        <strong>{event.title}</strong>
+                        <small>{categoryLabel(event, streams)}</small>
+                        <EventStatus status={event.status} />
+                      </button>
+                    );
+                  })}
                   {dayEvents.length > 3 && (
                     <button
                       className="more-events"

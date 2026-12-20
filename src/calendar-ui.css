@@ -713,3 +713,99 @@ body,
     color: #143f9e;
   }
 }
+
+/* Multiple categories share the existing left edge. The dots stay out of
+   document flow so they cannot change a booking's height or push its time. */
+:is(.agenda-event, .compact-event, .month-event, .all-day-event):has(
+  > .stream-dots
+) {
+  position: relative;
+}
+:is(.week-event, .month-event):has(> .stream-dots) {
+  container-type: inline-size;
+}
+.stream-dots {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+.stream-dots i,
+.stream-labels i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.week-event .stream-dots {
+  top: 6px;
+  right: 6px;
+}
+.week-event.is-short .stream-dots {
+  top: 4px;
+}
+.month-event .stream-dots {
+  top: 12px;
+}
+.week-event.is-inline .stream-dots,
+.stream-dots:has(> :nth-child(9)) {
+  display: none;
+}
+
+@container (max-width: 126px) {
+  .stream-dots {
+    display: none;
+  }
+}
+@container (max-width: 154px) {
+  .stream-dots:has(> :nth-child(4)) {
+    display: none;
+  }
+}
+@container (max-width: 188px) {
+  .stream-dots:has(> :nth-child(6)) {
+    display: none;
+  }
+}
+.week-event.is-marker:has(> .stream-dots)::before {
+  background-image: inherit;
+  width: 5px;
+  border: 0;
+}
+.agenda-event .stream-dots,
+.compact-event .stream-dots {
+  top: 18px;
+  right: 14px;
+}
+.agenda-event:has(> .stream-dots) .agenda-title-row,
+.compact-event:has(> .stream-dots) .compact-time,
+.all-day-event:has(> .stream-dots) strong {
+  padding-right: var(--dots-space);
+}
+@media (max-width: 600px) {
+  .agenda-event:has(> .stream-dots) .agenda-title-row {
+    padding-right: 0;
+  }
+  .agenda-event:has(> .stream-dots) .agenda-time {
+    padding-right: var(--dots-space);
+  }
+}
+.stream-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stream-labels span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

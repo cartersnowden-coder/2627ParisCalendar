@@ -23,3 +23,10 @@ export function deleteStreamSafely(
 export function countStreamEvents(events: CalendarEvent[], streamId: string): number {
   return events.filter((event) => event.streamIds.includes(streamId)).length;
 }
+
+// The first assigned category is primary, even if the sidebar is reordered.
+export function assignedStreams(event: CalendarEvent, streams: Stream[]) {
+  return event.streamIds
+    .map((id) => streams.find((stream) => stream.id === id))
+    .filter((stream): stream is Stream => Boolean(stream));
+}

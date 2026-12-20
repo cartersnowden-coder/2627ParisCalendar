@@ -147,3 +147,95 @@ test("short week events keep start times visible at desktop and mobile widths", 
   await arrival.click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("shared categories retain their colors across calendar views and event details", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const event = {
+    id: "shared-media",
+    title: "Spurs Media Availability",
+    startAt: "2027-01-13T12:00:00+01:00",
+    endAt: "2027-01-13T12:30:00+01:00",
+    timeZone: "Europe/Paris",
+    city: "Paris",
+    allDay: false,
+    streamIds: ["team", "media"],
+    location: "Arena",
+    owner: "",
+    meetingPoint: "",
+    audience: "All staff",
+    status: "Confirmed",
+  };
+  await page.route("**/api/calendar?action=state", (route) =>
+    route.fulfill({
+      json: {
+        revision: 1,
+        role: "Viewer",
+        data: {
+          streams: [...defaultStreams].reverse(),
+          events: [
+            event,
+            { ...event, id: "all", title: "All day briefing", allDay: true },
+          ],
+          emergencySections: [],
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".launch")).toHaveCount(0);
+  for (const width of [375, 1920]) {
+    await page.setViewportSize({ width, height: 940 });
+    for (const [view, selector] of [
+      ["week", ".week-event"],
+      ["today", ".agenda-event"],
+      ["three-day", ".compact-event"],
+      ["month", ".month-event"],
+    ]) {
+      await page
+        .getByLabel("Calendar view", { exact: true })
+        .selectOption(view);
+      await page.getByLabel("Date", { exact: true }).fill("2027-01-13");
+      const card = page.locator(selector).filter({ hasText: event.title });
+      await card.evaluate((el) =>
+        el.scrollIntoView({ block: "center", inline: "center" }),
+      );
+      await expect(card).toHaveCSS(
+        "background-image",
+        /linear-gradient.*168, 85, 247.*79, 110, 247/,
+      );
+      const dots = card.locator(".stream-dots i");
+      await expect(dots).toHaveCount(2);
+      await expect(dots.first()).toHaveCSS(
+        "background-color",
+        "rgb(168, 85, 247)",
+      );
+      await expect(dots.last()).toHaveCSS(
+        "background-color",
+        "rgb(79, 110, 247)",
+      );
+      if (view === "week") {
+        await expect(page.locator(".all-day-event .stream-dots i")).toHaveCount(
+          2,
+        );
+        await expect(card).toHaveCSS("height", "39px");
+        await expect(dots.first()).toBeVisible();
+        const time = await card.locator(".week-event-time").evaluate((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return r.getBoundingClientRect().right;
+        });
+        expect((await dots.first().boundingBox())!.x).toBeGreaterThan(time);
+      }
+      await card.screenshot({
+        path: `.local/screenshots/colors-${view}-${width}.png`,
+      });
+    }
+  }
+  await page.locator(".month-event").filter({ hasText: event.title }).click();
+  await expect(page.locator(".stream-labels span")).toHaveText([
+    "Team and Basketball Operations",
+    "Media, Content, and Communications",
+  ]);
+});
