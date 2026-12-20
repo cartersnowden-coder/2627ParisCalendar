@@ -13,11 +13,11 @@ export function tripDate(date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < TRIP_START) return TRIP_START;
   return date > TRIP_END ? TRIP_END : date;
 }
-export function tripDates(start: string, count: number) {
-  const latest = format(addDays(parseISO(TRIP_END), 1 - count), "yyyy-MM-dd");
-  const first = tripDate(start) > latest ? latest : tripDate(start);
-  return Array.from({ length: count }, (_, index) =>
-    format(addDays(parseISO(first), index), "yyyy-MM-dd"),
+export const UPCOMING_DAYS = 5;
+export function upcomingDates(start: string) {
+  const first = parseISO(tripDate(start));
+  return Array.from({ length: UPCOMING_DAYS }, (_, index) =>
+    format(addDays(first, index), "yyyy-MM-dd"),
   );
 }
 

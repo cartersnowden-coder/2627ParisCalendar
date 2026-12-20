@@ -32,7 +32,7 @@ describe("emergency information safeguards", () => {
   });
 
   it("keeps Emergency reachable alongside every calendar view", () => {
-    expect(DESKTOP_VIEW_ORDER).toEqual(["today", "three-day", "week", "month", "emergency"]);
+    expect(DESKTOP_VIEW_ORDER).toEqual(["today", "upcoming", "week", "month", "emergency"]);
   });
 
   it("allows only Admin to edit emergency content", () => {

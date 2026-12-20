@@ -1,5 +1,5 @@
 export type Role = "Admin" | "Editor" | "Viewer";
-export type CalendarView = "today" | "three-day" | "week" | "month" | "emergency";
+export type CalendarView = "today" | "upcoming" | "week" | "month" | "emergency";
 export type EventStatus = "Confirmed" | "Tentative" | "Changed" | "Canceled";
 export type EmergencyLocation = "Trip-wide" | "Paris" | "Manchester" | "San Antonio";
 export type EmergencyStatus = "Pending NBA" | "Draft" | "Confirmed";

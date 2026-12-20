@@ -24,11 +24,12 @@ export function readPreferences(): CalendarPreferences {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || "null");
     if (!saved || typeof saved !== "object") return defaults;
+    if (saved.view === "three-day") saved.view = "upcoming";
     return {
       view:
         saved.view === "month"
           ? "week"
-          : ["today", "three-day", "week"].includes(saved.view)
+          : ["today", "upcoming", "week"].includes(saved.view)
             ? saved.view
             : defaults.view,
       selectedDate:

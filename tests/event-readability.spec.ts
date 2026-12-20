@@ -190,7 +190,7 @@ test("shared categories retain their colors across calendar views and event deta
     for (const [view, selector] of [
       ["week", ".week-event"],
       ["today", ".agenda-event"],
-      ["three-day", ".compact-event"],
+      ["upcoming", ".compact-event"],
       ["month", ".month-event"],
     ]) {
       await page

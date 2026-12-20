@@ -5,7 +5,7 @@ import {
   X,
   CalendarBlank,
   CalendarDots,
-  ClockCounterClockwise,
+  CalendarCheck,
   Gear,
   List,
   MagnifyingGlass,
@@ -25,7 +25,7 @@ import HomeScreenGuide from "./components/HomeScreenGuide";
 import { readPreferences, savePreferences } from "./preferences";
 import {
   MonthView,
-  ThreeDayView,
+  UpcomingView,
   TodayView,
   WeekView,
 } from "./components/CalendarViews";
@@ -52,7 +52,8 @@ import {
   DEFAULT_WEEK_START,
   defaultAgendaDate,
   tripDate,
-  tripDates,
+  upcomingDates,
+  UPCOMING_DAYS,
   tripWeekDates,
 } from "./utils/trip";
 
@@ -140,7 +141,7 @@ export default function App() {
     persist({ ...snapshot!.data, ...change }, alert);
   const [view, setView] = useState<CalendarView>(preferences.view);
   const [selectedDate, setSelectedDate] = useState(() =>
-    preferences.view === "today"
+    preferences.view === "today" || preferences.view === "upcoming"
       ? defaultAgendaDate()
       : preferences.selectedDate,
   );
@@ -186,8 +187,15 @@ export default function App() {
 
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(timer);
+    const updateClock = () => setNow(new Date());
+    const timer = setInterval(updateClock, 60000);
+    document.addEventListener("visibilitychange", updateClock);
+    window.addEventListener("pageshow", updateClock);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateClock);
+      window.removeEventListener("pageshow", updateClock);
+    };
   }, []);
   useEffect(() => {
     if (
@@ -260,15 +268,23 @@ export default function App() {
     setActiveStreams([]);
     setSearch("");
   };
+  const upcomingStart = defaultAgendaDate(now);
+  useEffect(() => {
+    if (view === "upcoming") setSelectedDate(upcomingStart);
+  }, [view, upcomingStart]);
+
   const changeView = (next: CalendarView) => {
     if (next === "week") setSelectedDate(DEFAULT_WEEK_START);
-    if (next === "today") setSelectedDate(defaultAgendaDate());
+    if (next === "today" || next === "upcoming")
+      setSelectedDate(defaultAgendaDate());
     setView(next);
   };
   const rangeDates =
     view === "week"
       ? tripWeekDates(selectedDate)
-      : tripDates(selectedDate, view === "three-day" ? 3 : 1);
+      : view === "upcoming"
+        ? upcomingDates(selectedDate)
+        : [selectedDate];
   const rangeStart = rangeDates[0];
   const rangeEnd = rangeDates[rangeDates.length - 1];
   const rangeLabel =
@@ -280,13 +296,13 @@ export default function App() {
   const navigationUnit =
     view === "today"
       ? "day"
-      : view === "three-day"
-        ? "3 days"
+      : view === "upcoming"
+        ? `${UPCOMING_DAYS} days`
         : view === "month"
           ? "month"
           : "week";
   const navigate = (direction: number) => {
-    const days = view === "today" ? 1 : view === "three-day" ? 3 : 7;
+    const days = view === "today" ? 1 : view === "upcoming" ? UPCOMING_DAYS : 7;
     setSelectedDate(
       tripDate(
         format(
@@ -502,18 +518,16 @@ export default function App() {
                 >
                   {item === "today" ? (
                     <List />
-                  ) : item === "three-day" ? (
-                    <ClockCounterClockwise />
+                  ) : item === "upcoming" ? (
+                    <CalendarCheck />
                   ) : item === "week" ? (
                     <CalendarDots />
                   ) : (
                     <CalendarBlank />
                   )}
-                  {item === "three-day"
-                    ? "3-Day"
-                    : item === "today"
-                      ? "Agenda"
-                      : item[0].toUpperCase() + item.slice(1)}
+                  {item === "today"
+                    ? "Agenda"
+                    : item[0].toUpperCase() + item.slice(1)}
                 </button>
               ),
             )}
@@ -604,7 +618,7 @@ export default function App() {
                         }
                       >
                         <option value="today">Agenda</option>
-                        <option value="three-day">3-Day</option>
+                        <option value="upcoming">Upcoming</option>
                         <option value="week">Week</option>
                         <option value="month">Month</option>
                       </select>
@@ -760,7 +774,9 @@ export default function App() {
           )}
 
           {view === "today" && <TodayView {...viewProps} />}
-          {view === "three-day" && <ThreeDayView {...viewProps} />}
+          {view === "upcoming" && (
+            <UpcomingView {...viewProps} dates={rangeDates} />
+          )}
           {view === "week" && (
             <WeekView
               {...viewProps}
@@ -791,7 +807,7 @@ export default function App() {
         </button>
         <button
           className={
-            ["three-day", "week", "month"].includes(view) ? "is-active" : ""
+            ["upcoming", "week", "month"].includes(view) ? "is-active" : ""
           }
           onClick={() => changeView("week")}
         >

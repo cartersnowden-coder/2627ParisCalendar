@@ -632,15 +632,15 @@ button:active {
   text-decoration: line-through;
 }
 
-.three-day-columns {
+.upcoming-columns {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
 }
-.three-day-columns article {
+.upcoming-columns article {
   min-width: 0;
 }
-.three-day-columns h2 {
+.upcoming-columns h2 {
   margin: 0 0 10px;
   font: 600 20px/1 var(--ui-font);
 }
@@ -1638,7 +1638,7 @@ button:active {
     align-items: start;
     margin-top: 8px;
   }
-  .three-day-columns {
+  .upcoming-columns {
     grid-template-columns: 1fr;
   }
   .month-cell {
@@ -2547,7 +2547,7 @@ textarea {
   font-size: 13px;
   line-height: 1.5;
 }
-.three-day-columns h2 {
+.upcoming-columns h2 {
   font: 650 18px/1.4 var(--ui-font);
 }
 .empty-day {
@@ -2759,7 +2759,7 @@ textarea {
   .week-day-canvas {
     height: auto;
   }
-  .three-day-columns {
+  .upcoming-columns {
     grid-template-columns: 1fr;
   }
 }

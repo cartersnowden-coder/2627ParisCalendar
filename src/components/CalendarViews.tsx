@@ -1,5 +1,5 @@
 import { assignedStreams } from "../utils/streams";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useRef, useMemo, type CSSProperties } from "react";
 import { busyWindows, openSlots } from "../utils/openSlots";
 import { CalendarBlank, CaretRight, MapPin } from "@phosphor-icons/react";
 import {
@@ -12,7 +12,7 @@ import {
 import type { CalendarEvent, Stream } from "../types";
 import { defaultStreams } from "../defaults";
 import { assignOverlapLanes } from "../utils/overlap";
-import { TRIP_START, TRIP_END, tripDates, tripWeekDates } from "../utils/trip";
+import { TRIP_START, TRIP_END, tripWeekDates } from "../utils/trip";
 import {
   eventLocalDate,
   secondaryTimes,
@@ -548,18 +548,46 @@ export function WeekView({
   );
 }
 
-export function ThreeDayView(props: ViewProps) {
+export function UpcomingView(props: ViewProps & { dates: string[] }) {
+  const today = formatEventDate(
+    props.now ?? new Date().toISOString(),
+    "Europe/Paris",
+  );
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = document.querySelector(".brand-header");
+    if (!header) return;
+    const observer = new ResizeObserver(() => {
+      section.current?.style.setProperty(
+        "--header-height",
+        `${header.getBoundingClientRect().height}px`,
+      );
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <section className="three-day-view" aria-label="Three day calendar">
-      <h2 className="sr-only">Three day schedule</h2>
-      <div className="three-day-columns">
-        {tripDates(props.selectedDate, 3).map((date) => {
+    <section
+      ref={section}
+      className="upcoming-view"
+      aria-label="Upcoming five-day schedule"
+    >
+      <div className="upcoming-columns">
+        {props.dates.map((date) => {
           const events = sortedDayEvents(props.events, date);
+          const isToday = date === today;
           return (
-            <article key={date}>
-              <h2>{format(parseISO(date), "EEE, MMM d")}</h2>
+            <article key={date} aria-current={isToday ? "date" : undefined}>
+              <h2>
+                {isToday ? "Today" : format(parseISO(date), "EEE")},{" "}
+                {format(parseISO(date), "MMM d")}
+              </h2>
               {events.length === 0 && (
-                <p className="empty-day">No events scheduled</p>
+                <p className="empty-day">
+                  {date > TRIP_END
+                    ? "Outside trip calendar"
+                    : "No events scheduled"}
+                </p>
               )}
               {events.map((event) => {
                 const tags = assignedStreams(event, props.streams);

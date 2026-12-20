@@ -858,3 +858,50 @@ body,
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+.upcoming-columns h2 {
+  background: var(--paper);
+  padding: 10px 4px;
+  border-bottom: 3px solid var(--line);
+  font-size: clamp(15px, 1.2vw, 18px);
+}
+.upcoming-columns [aria-current="date"] h2 {
+  color: var(--blue);
+  background: var(--tint);
+  border-color: currentColor;
+  padding-left: 10px;
+}
+.upcoming-columns [aria-current="date"] .compact-event {
+  border-block-color: #9fb9ef;
+  border-right-color: #9fb9ef;
+}
+.compact-event {
+  border-left-width: 5px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 901px) and (max-width: 1279px) {
+  .upcoming-columns {
+    gap: 6px;
+  }
+  .upcoming-columns .compact-event {
+    padding: 10px 7px;
+  }
+  .upcoming-columns .stream-dots {
+    display: none;
+  }
+  .upcoming-columns .compact-event:has(> .stream-dots) .compact-time {
+    padding-right: 0;
+  }
+}
+@media (max-width: 900px) {
+  .upcoming-columns h2 {
+    position: sticky;
+    top: var(--header-height, 130px);
+    z-index: 2;
+    font-size: 18px;
+  }
+  .upcoming-columns .compact-event {
+    scroll-margin-top: 60px;
+  }
+}

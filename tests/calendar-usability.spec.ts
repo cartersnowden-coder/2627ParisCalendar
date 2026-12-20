@@ -148,11 +148,11 @@ test("readable views fit the page, show all-day events, and separate short adjac
   await page.keyboard.press("Escape");
   for (const width of [320, 375, 402, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
-    for (const view of ["today", "three-day", "week", "month"]) {
+    for (const view of ["today", "upcoming", "week", "month"]) {
       await page
         .getByLabel("Calendar view", { exact: true })
         .selectOption(view);
-      if (view === "week" || view === "today")
+      if (view === "week" || view === "today" || view === "upcoming")
         await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
       expect(
         await page.evaluate(
@@ -195,7 +195,7 @@ test("readable views fit the page, show all-day events, and separate short adjac
             ? ".week-grid"
             : view === "month"
               ? ".month-grid"
-              : ".three-day-columns",
+              : ".upcoming-columns",
       );
       await expect(
         scope.getByRole("button").filter({ hasText: "Credential collection" }),
@@ -308,7 +308,7 @@ test("calendar views and install guide meet automated contrast and accessibility
 }) => {
   await page.goto("/");
   await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
-  for (const view of ["today", "three-day", "week", "month", "install"]) {
+  for (const view of ["today", "upcoming", "week", "month", "install"]) {
     if (view === "install")
       await page
         .getByRole("button", { name: "Save to Home Screen", exact: true })
@@ -317,7 +317,7 @@ test("calendar views and install guide meet automated contrast and accessibility
       await page
         .getByLabel("Calendar view", { exact: true })
         .selectOption(view);
-      if (view === "week" || view === "today")
+      if (view === "week" || view === "today" || view === "upcoming")
         await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
     }
     const results = await new AxeBuilder({ page })
@@ -531,4 +531,51 @@ test("all three clocks and optional Manchester time fit phone and desktop layout
       clip: { x: 0, y: 0, width, height: width < 900 ? 450 : 300 },
     });
   }
+});
+
+test("Upcoming follows Paris midnight, preserves preferences and pages five days at a time", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2027-01-13T22:59:00Z"));
+  await page.goto("/");
+  const view = page.getByLabel("Calendar view", { exact: true });
+  await view.selectOption({ label: "Upcoming" });
+  const days = page.locator(".upcoming-columns article");
+  await expect(days).toHaveCount(5);
+  await expect(days.first()).toHaveAttribute("aria-current", "date");
+  await expect(days.first()).toContainText("Today, Jan 13");
+  await expect(days.last()).toContainText("Sun, Jan 17");
+  await page.getByRole("button", { name: "Next 5 days" }).click();
+  await expect(days.first()).toContainText("Mon, Jan 18");
+  await page.getByRole("button", { name: "Previous 5 days" }).click();
+  await page.clock.setFixedTime(new Date("2027-01-13T23:01:00Z"));
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(days.first()).toContainText("Today, Jan 14");
+  await page.getByLabel("Also show Manchester").check();
+  await page.getByLabel("Date", { exact: true }).fill("2027-01-08");
+  await expect(days.first()).toContainText("8:00 AM GMT");
+  await days
+    .first()
+    .locator(".compact-event")
+    .nth(2)
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const header = (await page.locator(".brand-header").boundingBox())!;
+  const day = (await days.first().locator("h2").boundingBox())!;
+  expect(Math.abs(day.y - header.y - header.height)).toBeLessThan(2);
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "les-spurs-calendar-preferences-v1",
+      JSON.stringify({
+        view: "three-day",
+        selectedDate: "2027-01-08",
+        showManchester: true,
+      }),
+    ),
+  );
+  await page.reload();
+  await expect(view).toHaveValue("upcoming");
+  await expect(days.first()).toContainText("Today, Jan 14");
+  await expect(page.getByLabel("Also show Manchester")).toBeChecked();
 });
