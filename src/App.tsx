@@ -94,7 +94,6 @@ export default function App() {
   const notifications = useNotices(snapshot?.csrfToken);
   const events = snapshot?.data.events || [];
   const streams = snapshot?.data.streams || [];
-  const emergencySections = snapshot?.data.emergencySections || [];
   const role = snapshot?.role || "Viewer";
   const refresh = async () => {
     const request = ++sequence.current;
@@ -198,14 +197,7 @@ export default function App() {
     };
   }, []);
   useEffect(() => {
-    if (
-      selectedEvent ||
-      showSettings ||
-      showAccess ||
-      saving ||
-      (view === "emergency" && role === "Admin")
-    )
-      return;
+    if (selectedEvent || showSettings || showAccess || saving) return;
     const timer = setInterval(() => void refresh(), 30000);
     const visible = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -215,7 +207,7 @@ export default function App() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [selectedEvent, showSettings, showAccess, saving, view, role]);
+  }, [selectedEvent, showSettings, showAccess, saving]);
   useEffect(() => {
     if (!statusMessage) return;
     const timer = setTimeout(() => setStatusMessage(""), 5000);
@@ -787,13 +779,7 @@ export default function App() {
           )}
           {view === "month" && <MonthView {...viewProps} />}
           {view === "emergency" && (
-            <EmergencyPage
-              sections={emergencySections}
-              role={role}
-              onChange={(sections) => apply({ emergencySections: sections })}
-              onReset={() => Promise.resolve()}
-              onReturn={() => changeView("today")}
-            />
+            <EmergencyPage onReturn={() => changeView("today")} />
           )}
         </section>
       </main>

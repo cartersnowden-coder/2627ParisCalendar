@@ -221,8 +221,7 @@ body,
 .month-grid,
 .agenda-event,
 .compact-event,
-.empty-state,
-.emergency-card {
+.empty-state {
   border: 1px solid var(--line);
   box-shadow: var(--lift);
   border-radius: 14px;
@@ -351,14 +350,12 @@ body,
 }
 .event-hero,
 .flight-card,
-.change-note,
-.emergency-reliability {
+.change-note {
   border-radius: 12px;
 }
 .event-details dt,
 .event-form label,
-.access-card label,
-.emergency-meta {
+.access-card label {
   color: #40516a;
 }
 .event-form :is(input:not([type="checkbox"]), select, textarea),
@@ -366,13 +363,6 @@ body,
 .nested-card :is(input, select, textarea) {
   border-color: var(--edge);
   border-radius: 9px;
-}
-.emergency-card.is-primary {
-  border-color: #dc9ca4;
-}
-.emergency-location-tabs button.is-active {
-  background: var(--blue);
-  color: white;
 }
 @media (max-width: 900px) {
   .brand-header {

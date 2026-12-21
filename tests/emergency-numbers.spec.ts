@@ -37,7 +37,12 @@ test("Emergency shows both cities and correct dial links without calling", async
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `.local/emergency-${width}.png` });
-    await page.getByRole("button", { name: "Manchester", exact: true }).click();
+    const emergency = page.locator(".emergency-page");
+    await expect(emergency.getByRole("link")).toHaveCount(9);
+    await expect(emergency.getByRole("button")).toHaveCount(1);
+    await expect(emergency).not.toContainText(
+      /Pending NBA|Trip guidance|Draft|Preview as Viewer/i,
+    );
     await expect(numbers.getByText("U.S. Embassy London")).toBeVisible();
     await page.getByRole("button", { name: "Return to calendar" }).click();
   }

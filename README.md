@@ -1,6 +1,6 @@
 # Les Spurs 2027 · Shared operations calendar
 
-The calendar is now a shared application: everyone with the normal URL can read it, while staff with the shared admin username and password can create, edit, and delete events, manage streams, and maintain reviewed emergency information. Server-side checks protect every write. The role selector and automatic fictional schedule are removed.
+The calendar is now a shared application: everyone with the normal URL can read it, while staff with the shared admin username and password can create, edit, and delete events and manage streams. Server-side checks protect every write. The role selector and automatic fictional schedule are removed.
 
 ## Vercel setup before going live
 
@@ -19,8 +19,8 @@ Keep the existing Vercel project connected to this repository. Deploy this chang
 
 Use independent credentials and database URLs for Preview and Production. `APP_ORIGIN` must match the preview's exact origin to sign in there. None of these values belong in `VITE_*` variables, source control, issue comments, or pull requests. Missing configuration fails closed with a setup message; there is no default password.
 
-4. The first API request creates the four application tables and the default streams. The database role needs permission to create tables initially and to read/write those tables thereafter. Initial events are **empty**. Emergency categories start pending, with no phone numbers, URLs, or confirmed claims. Enter approved operational information after setup.
-5. Verify a read-only browser, admin sign-in, creating an event, viewing it from a second browser, editing, logout, stream management, and emergency draft/confirmation on the preview. Use the backup and restore features of your PostgreSQL provider before operational use.
+4. The first API request creates the four application tables and the default streams. The database role needs permission to create tables initially and to read/write those tables thereafter. Initial events are **empty**. The Emergency tab reads its contacts from `src/components/EmergencyNumbers.tsx`.
+5. Verify a read-only browser, admin sign-in, creating an event, viewing it from a second browser, editing, logout, stream management, and the Emergency tab’s phone links without dialing on the preview. Use the backup and restore features of your PostgreSQL provider before operational use.
 6. Promote only after the preview is verified and Production environment variables are set. The GitHub pull request does not itself configure your database, choose a production password, or merge/deploy to production.
 
 A future **redirect** from a Spurs.com URL can point to the Vercel URL. Since a redirect leaves the app running on the Vercel origin, `APP_ORIGIN` remains the Vercel origin. If the app is later served under a custom domain instead, change `APP_ORIGIN` to that origin and redeploy. No Spurs.com DNS or routing changes are included here.
@@ -56,9 +56,9 @@ Browser tests start an isolated in-memory PostgreSQL database and disposable tes
 - Changing the username or password hash invalidates existing sessions after the new configuration is deployed. Logout invalidates that browser's session. No password is stored in localStorage. A shared account does not identify which individual staff member made a change.
 - Every write requires an admin session, an exact allowed Origin, and a CSRF token. Login attempts are throttled in PostgreSQL across server instances (20 attempts / 15 minutes; a valid login resets the counter). There is no public account registration or password-recovery email flow. Reset the configured credential hash through Vercel if needed.
 - Database revisions reject stale writes with a conflict message instead of silently overwriting someone else's update. The editor stays open when a save fails. Reload the latest shared state and reapply changes after a conflict.
-- Browsers refresh shared changes every 30 seconds and on returning to the tab, while event/stream/admin panels are closed. Emergency editing pauses background refresh. Edits appear immediately after the server confirms a save. The shared audit table records sign-ins and successful calendar revisions without storing passwords or session cookies.
+- Browsers refresh shared changes every 30 seconds and on returning to the tab, while event/stream/admin panels are closed. Edits appear immediately after the server confirms a save. The shared audit table records sign-ins and successful calendar revisions without storing passwords or session cookies.
 - Today uses the live clock and Paris date. Dates and months are no longer hard-coded to the fictional January week. Event time zones and secondary Central Time remain supported.
-- Emergency information remains pending until supplied and reviewed. Saving creates a Draft; confirmation is separate. Confirmed content requires a source/owner. Draft, pending, or sample phone/document actions remain disabled. Offline access is not implemented.
+- The Emergency tab shows public emergency services, U.S. embassy numbers and Spurs Security. Legacy emergency sections remain in stored calendar data for compatibility and are no longer displayed. Offline access is not implemented.
 - Existing browser-only demo data is not imported automatically. Fictional fixtures remain in test/source history but are not loaded into the operational calendar or client entrypoint.
 
 ## Files to review
@@ -74,7 +74,7 @@ The existing supplied Les Spurs artwork and Fixture/Karu fonts are retained. The
 
 ## Remaining operational work
 
-Configure Vercel/PostgreSQL and your chosen credentials, enter approved events and emergency material, verify the preview against your actual hosted database, and set up database backups. The Spurs.com redirect requires whoever manages that site. Physical iPhone/VoiceOver testing, individual staff accounts/MFA, individual audit attribution, offline availability, and full recurrence-series editing are not implemented by this change. No production-readiness certification is implied by the test suite.
+Configure Vercel/PostgreSQL and your chosen credentials, enter approved events and verify emergency contacts, verify the preview against your actual hosted database, and set up database backups. The Spurs.com redirect requires whoever manages that site. Physical iPhone/VoiceOver testing, individual staff accounts/MFA, individual audit attribution, offline availability, and full recurrence-series editing are not implemented by this change. No production-readiness certification is implied by the test suite.
 
 ## Calendar usability and Home Screen access
 
