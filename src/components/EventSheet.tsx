@@ -122,6 +122,8 @@ export default function EventSheet({
         owner: "Owner",
         audience: "Audience",
         transportationNotes: "Transportation notes",
+        gamePresentationNotes:
+          "Game Presentation Transportation and Staffing notes",
         description: "Description",
         changeNote: "Change note",
       };
@@ -316,6 +318,14 @@ export default function EventSheet({
                   <dd>{event.transportationNotes}</dd>
                 </div>
               )}
+              {event.gamePresentationNotes && (
+                <div>
+                  <dt>Game Presentation Transportation and Staffing notes</dt>
+                  <dd className="event-logistics-note">
+                    {event.gamePresentationNotes}
+                  </dd>
+                </div>
+              )}
               {event.description && (
                 <div>
                   <dt>Notes</dt>
@@ -459,6 +469,13 @@ export default function EventSheet({
               <textarea
                 value={draft.transportationNotes ?? ""}
                 onChange={(e) => update("transportationNotes", e.target.value)}
+              />
+            </label>
+            <label>
+              Game Presentation Transportation and Staffing notes
+              <textarea
+                value={draft.gamePresentationNotes ?? ""}
+                onChange={(e) => update("gamePresentationNotes", e.target.value)}
               />
             </label>
             <label>

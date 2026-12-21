@@ -943,6 +943,10 @@ button:active {
   margin: 0;
   line-height: 1.45;
 }
+.event-details .event-logistics-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .sample-notice {
   color: #70736f;
   font-size: 12px;

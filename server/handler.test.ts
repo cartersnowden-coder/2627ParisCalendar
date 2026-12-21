@@ -217,7 +217,15 @@ describe("shared calendar API", () => {
   it("shares persisted events between browsers and handler instances", async () => {
     const a = await admin();
     const current = await state();
-    current.data.events = [{ ...event }];
+    const gamePresentationNotes =
+      "Game Presentation pickup at separate hotel.\nStaff call: 8:15 AM.";
+    current.data.events = [
+      {
+        ...event,
+        transportationNotes: "Main staff coaches depart at 8 AM.",
+        gamePresentationNotes,
+      },
+    ];
     const saved = await call("state", "PUT", current, a.cookie, a.csrf);
     expect(saved.status).toBe(200);
     handle = createHandler(
@@ -226,6 +234,12 @@ describe("shared calendar API", () => {
     );
     const viewer = await state();
     expect(viewer.data.events[0].title).toBe(event.title);
+    expect(viewer.data.events[0].transportationNotes).toBe(
+      "Main staff coaches depart at 8 AM.",
+    );
+    expect(viewer.data.events[0].gamePresentationNotes).toBe(
+      gamePresentationNotes,
+    );
     expect(viewer.data.events[0].updatedAt).toBeTruthy();
     expect(viewer.revision).toBe(1);
     expect(viewer.role).toBe("Viewer");

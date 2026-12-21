@@ -37,6 +37,7 @@ export const eventSchema = z
     status: z.enum(["Confirmed", "Tentative", "Changed", "Canceled"]),
     description: optionalText,
     transportationNotes: optionalText,
+    gamePresentationNotes: optionalText,
     changeNote: optionalText,
     updatedAt: instant.optional(),
     recurring: z.boolean().optional(),

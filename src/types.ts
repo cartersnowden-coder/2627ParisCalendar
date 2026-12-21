@@ -38,6 +38,7 @@ export interface CalendarEvent {
   status: EventStatus;
   description?: string;
   transportationNotes?: string;
+  gamePresentationNotes?: string;
   changeNote?: string;
   updatedAt?: string;
   recurring?: boolean;

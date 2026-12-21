@@ -81,7 +81,13 @@ test("public readers and signed-in admin share durable events", async ({
   await expect(page.getByRole("alert")).toContainText(
     "Title: Enter an event title",
   );
-  for (const [label, value] of [["Title", "Shared browser verification"]])
+  const teamNotesLabel = "Game Presentation Transportation and Staffing notes";
+  const teamNotes = "Separate hotel pickup at 8:30 AM.\nStaff call: 8:15 AM.";
+  for (const [label, value] of [
+    ["Title", "Shared browser verification"],
+    ["Transportation notes", "Main staff coaches depart at 8 AM."],
+    [teamNotesLabel, teamNotes],
+  ])
     await page
       .getByRole("dialog")
       .getByLabel(label, { exact: true })
@@ -117,12 +123,31 @@ test("public readers and signed-in admin share durable events", async ({
   await expect(
     publicPage.getByRole("button", { name: "Edit event", exact: true }),
   ).toHaveCount(0);
+  await expect(publicPage.getByRole("dialog")).toContainText(teamNotesLabel);
+  await expect(publicPage.getByRole("dialog")).toContainText(teamNotes);
+  await expect(publicPage.locator(".event-logistics-note")).toHaveCSS(
+    "white-space", "pre-wrap",
+  );
+  await publicPage
+    .getByRole("button", { name: "Close event", exact: true })
+    .click();
+  const publicSearch = publicPage.getByRole("searchbox", {
+    name: "Search events, owners, locations",
+  });
+  await publicSearch.fill("Separate hotel pickup");
+  await expect(
+    publicPage.getByRole("button", { name: /Shared browser verification/ }),
+  ).toBeVisible();
+  await publicSearch.fill("");
   await page.reload();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page
     .getByRole("button", { name: /Shared browser verification/ })
     .click();
   await page.getByRole("button", { name: "Edit event", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", { name: teamNotesLabel, exact: true }),
+  ).toHaveValue(teamNotes);
   await page
     .getByRole("dialog")
     .getByLabel("Title", { exact: true })

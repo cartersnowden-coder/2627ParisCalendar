@@ -232,6 +232,7 @@ export default function App() {
             event.owner,
             event.description,
             event.transportationNotes,
+            event.gamePresentationNotes,
           ].some((value) => value?.toLowerCase().includes(query));
         const matchesStream =
           activeStreams.filter((id) =>
