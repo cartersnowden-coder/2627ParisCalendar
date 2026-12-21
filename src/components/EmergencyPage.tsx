@@ -1,10 +1,10 @@
+import EmergencyNumbers from "./EmergencyNumbers";
 import {
   ArrowLeft,
   CheckCircle,
   FileText,
   PencilSimple,
   Phone,
-  ShieldWarning,
   X,
 } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
@@ -352,46 +352,45 @@ export default function EmergencyPage({
             </button>
           )}
         </div>
-        <div className="emergency-draft-banner" role="alert">
-          <ShieldWarning size={26} weight="fill" />
-          <strong>APPROVED INFORMATION REQUIRED</strong>
-          <span>
-            Use only reviewed, confirmed information. Pending sections are not
-            operational guidance.
-          </span>
-        </div>
       </div>
-
-      <div
-        className="emergency-reliability"
-        aria-label="Emergency content readiness"
-      >
-        <div>
-          <span>Last updated</span>
-          <strong>
-            {latestUpdate
-              ? new Date(latestUpdate).toLocaleDateString("en-US", {
-                  dateStyle: "medium",
-                })
-              : "Not supplied"}
-          </strong>
+      <EmergencyNumbers />
+      <h2>Trip guidance and league contacts</h2>
+      <p>
+        Use only confirmed guidance. Drafts and pending NBA information are
+        awaiting review.
+      </p>
+      {adminControls && (
+        <div
+          className="emergency-reliability"
+          aria-label="Trip guidance readiness"
+        >
+          <div>
+            <span>Last updated</span>
+            <strong>
+              {latestUpdate
+                ? new Date(latestUpdate).toLocaleDateString("en-US", {
+                    dateStyle: "medium",
+                  })
+                : "Not supplied"}
+            </strong>
+          </div>
+          <div>
+            <span>Content status</span>
+            <strong>
+              {
+                sections.filter(
+                  (s) => s.status === "Confirmed" && !s.sampleOnly,
+                ).length
+              }{" "}
+              confirmed sections
+            </strong>
+          </div>
+          <div>
+            <span>Available offline</span>
+            <strong>No</strong>
+          </div>
         </div>
-        <div>
-          <span>Content status</span>
-          <strong>
-            {
-              sections.filter((s) => s.status === "Confirmed" && !s.sampleOnly)
-                .length
-            }{" "}
-            confirmed sections
-          </strong>
-        </div>
-        <div>
-          <span>Available offline</span>
-          <strong>No - readiness planned</strong>
-        </div>
-      </div>
-
+      )}
       <nav
         className="emergency-location-tabs"
         aria-label="Emergency information location"
@@ -399,6 +398,7 @@ export default function EmergencyPage({
         {LOCATIONS.map((item) => (
           <button
             key={item}
+            aria-pressed={location === item}
             className={location === item ? "is-active" : ""}
             onClick={() => setLocation(item)}
           >

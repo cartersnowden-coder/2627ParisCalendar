@@ -1,0 +1,106 @@
+.emergency-numbers {
+  margin: 14px 0 24px;
+}
+.emergency-numbers p {
+  margin: 0;
+  color: var(--muted);
+  font: 500 14px/1.4 var(--ui-font);
+}
+.emergency-numbers > p {
+  color: #812334;
+  font-weight: 700;
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+.emergency-cities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.emergency-cities article {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 14px;
+}
+.emergency-cities h2 {
+  margin: 0;
+  font: 750 21px/1.25 var(--ui-font);
+}
+.emergency-cities h2 span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.emergency-numbers a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 48px;
+  background: var(--tint);
+  color: #143e97;
+  text-decoration: none;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font: 650 15px/1.35 var(--ui-font);
+}
+.emergency-numbers a:hover {
+  text-decoration: underline;
+}
+.emergency-numbers strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.emergency-priority a {
+  background: #96243a;
+  color: white;
+}
+.emergency-priority a strong {
+  font-size: 24px;
+}
+.emergency-direct {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.emergency-direct a {
+  flex-direction: column;
+  background: #fff1f2;
+  color: #812334;
+  padding: 8px 2px;
+  font-size: 14px;
+}
+@media (max-width: 1050px) {
+  .emergency-cities {
+    grid-template-columns: 1fr;
+  }
+  .emergency-cities article {
+    padding: 12px;
+  }
+}
+
+.emergency-priority {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.emergency-numbers > a {
+  margin: 10px 0 16px;
+  background: #142033;
+  color: white;
+}
+@media (max-width: 600px) {
+  .emergency-priority a {
+    flex-direction: column;
+    gap: 0;
+  }
+}

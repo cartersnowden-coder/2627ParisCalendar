@@ -274,6 +274,7 @@ export default function App() {
   }, [view, upcomingStart]);
 
   const changeView = (next: CalendarView) => {
+    if (next === "emergency") window.scrollTo(0, 0);
     if (next === "week") setSelectedDate(DEFAULT_WEEK_START);
     if (next === "today" || next === "upcoming")
       setSelectedDate(defaultAgendaDate());
@@ -563,7 +564,7 @@ export default function App() {
           </div>
           <button
             className={`desktop-emergency-link ${view === "emergency" ? "is-active" : ""}`}
-            onClick={() => setView("emergency")}
+            onClick={() => changeView("emergency")}
           >
             <ShieldWarning size={21} />
             Emergency
@@ -840,7 +841,7 @@ export default function App() {
           className={
             view === "emergency" ? "is-active is-emergency" : "is-emergency"
           }
-          onClick={() => setView("emergency")}
+          onClick={() => changeView("emergency")}
         >
           <ShieldWarning />
           <span>Emergency</span>
