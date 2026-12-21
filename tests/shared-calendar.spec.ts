@@ -67,6 +67,7 @@ test("public readers and signed-in admin share durable events", async ({
     });
   }
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("checkbox", { name: "Leadership/Ownership" }).check();
   const starts = page.getByLabel("Starts", { exact: true });
   const ends = page.getByLabel("Ends", { exact: true });
   await starts.fill("2027-01-14T00:30");
@@ -93,6 +94,17 @@ test("public readers and signed-in admin share durable events", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Close event", exact: true }).click();
   await publicPage.reload();
+  await publicPage
+    .getByRole("button", { name: "Filters", exact: true })
+    .first()
+    .click();
+  await publicPage
+    .locator(".mobile-filters")
+    .getByRole("button", { name: "Leadership/Ownership" })
+    .click();
+  await expect(publicPage.getByLabel("Active filters")).toContainText(
+    "Leadership/Ownership",
+  );
   await expect(
     publicPage.getByRole("button", { name: /Shared browser verification/ }),
   ).toBeVisible();

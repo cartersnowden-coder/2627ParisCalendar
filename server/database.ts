@@ -1,5 +1,9 @@
 import pg from "pg";
-import { defaultStreams, defaultEmergencySections } from "../src/defaults.js";
+import {
+  defaultStreams,
+  defaultEmergencySections,
+  leadershipStream,
+} from "../src/defaults.js";
 export interface Database {
   query: (
     sql: string,
@@ -20,6 +24,7 @@ export function productionDatabase(): Database {
 }
 export async function initialize(db: Database) {
   for (const sql of `CREATE TABLE IF NOT EXISTS calendar_state(id integer PRIMARY KEY CHECK(id=1), revision integer NOT NULL DEFAULT 0, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS calendar_migrations(name text PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS calendar_sessions(token_hash text PRIMARY KEY, csrf text NOT NULL, credential_fingerprint text NOT NULL, expires_at timestamptz NOT NULL);
  CREATE TABLE IF NOT EXISTS calendar_login_limits(bucket text PRIMARY KEY, attempts integer NOT NULL, reset_at timestamptz NOT NULL);
  CREATE TABLE IF NOT EXISTS queue_checks(id text PRIMARY KEY, started timestamptz DEFAULT now(), completed timestamptz);
@@ -41,5 +46,26 @@ export async function initialize(db: Database) {
         emergencySections: defaultEmergencySections,
       }),
     ],
+  );
+  // Apply once to existing calendars so later admin renames and deletions stick.
+  await db.query(
+    `WITH migration AS (
+       INSERT INTO calendar_migrations(name) VALUES ('add-leadership-stream')
+       ON CONFLICT DO NOTHING RETURNING name
+     ), changed AS (
+       UPDATE calendar_state
+       SET data = jsonb_insert(data, '{streams,-1}', $1::jsonb, true),
+           revision = revision + 1, updated_at = now()
+       WHERE id = 1 AND EXISTS (SELECT 1 FROM migration)
+         AND NOT EXISTS (
+           SELECT 1 FROM jsonb_array_elements(data->'streams') AS stream
+           WHERE stream->>'id' = $1::jsonb->>'id'
+              OR lower(trim(stream->>'name')) = lower($1::jsonb->>'name')
+         )
+       RETURNING revision
+     )
+     INSERT INTO calendar_audit(action, revision)
+     SELECT 'add-leadership-stream', revision FROM changed`,
+    [JSON.stringify(leadershipStream)],
   );
 }

@@ -1,5 +1,14 @@
 import type { Stream, EmergencySection } from "./types.js";
 
+export const leadershipStream: Stream = {
+  id: "leadership",
+  name: "Leadership/Ownership",
+  color: "#DC143C",
+  icon: "briefcase",
+  active: true,
+  sortOrder: 8,
+};
+
 export const defaultStreams: Stream[] = [
   {
     id: "team",
@@ -65,6 +74,7 @@ export const defaultStreams: Stream[] = [
     active: true,
     sortOrder: 7,
   },
+  leadershipStream,
 ];
 
 // Refresh the original palette on existing calendars without replacing custom colors.

@@ -15,6 +15,7 @@ vi.mock("web-push", async (importOriginal) => ({
 import { PGlite } from "@electric-sql/pglite";
 import { createHandler, configuration, type Config } from "./handler.js";
 import { hashPassword } from "./auth.js";
+import { leadershipStream } from "../src/defaults.js";
 import { initialize } from "./database.js";
 let db: PGlite, config: Config, handle: ReturnType<typeof createHandler>;
 const origin = "http://127.0.0.1:5174";
@@ -31,7 +32,7 @@ beforeAll(async () => {
 }, 30000);
 beforeEach(async () => {
   await db.query(
-    "TRUNCATE calendar_state,calendar_sessions,calendar_login_limits,calendar_audit",
+    "TRUNCATE calendar_migrations,calendar_state,calendar_sessions,calendar_login_limits,calendar_audit",
   );
   handle = createHandler(
     () => db,
@@ -114,6 +115,33 @@ describe("shared calendar API", () => {
     );
     expect(response.status).toBe(200);
     expect((await state()).data.events[0]).toMatchObject(draft);
+  });
+  it("adds Leadership/Ownership once without changing existing calendar data or undoing admin deletions", async () => {
+    const original = {
+      events: [{ id: "existing", streamIds: ["custom"] }],
+      streams: [{ id: "custom", name: "Custom" }],
+      emergencySections: [],
+    };
+    await db.query("INSERT INTO calendar_state(id,data) VALUES(1,$1::jsonb)", [
+      JSON.stringify(original),
+    ]);
+    await initialize(db);
+    await initialize(db);
+    expect(
+      (await db.query("SELECT revision,data FROM calendar_state")).rows,
+    ).toEqual([
+      {
+        revision: 1,
+        data: { ...original, streams: [...original.streams, leadershipStream] },
+      },
+    ]);
+    await db.query("UPDATE calendar_state SET data=$1::jsonb", [
+      JSON.stringify(original),
+    ]);
+    await initialize(db);
+    expect((await db.query("SELECT data FROM calendar_state")).rows[0]).toEqual(
+      { data: original },
+    );
   });
   it("starts empty with no sample events, real dates, or confirmed emergency claims", async () => {
     const data = await state();
