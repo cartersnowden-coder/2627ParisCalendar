@@ -86,6 +86,8 @@ Staff can select **Save to Home Screen** (or **Save app** on phones) for iPhone 
 
 Browser regression checks use isolated ports 5185 (frontend) and 3002 (test API), leaving the ordinary local server at 5174/3001 available. The suite includes automated accessibility and contrast checks using axe. `CALENDAR_PORT` and `API_PORT` can override development ports.
 
+Event details keep their Back control and Back to calendar button outside the scrolling content, with iPhone Home Screen safe-area padding. The mobile navigation regression also runs in WebKit with `npx playwright install webkit` followed by `npm run test:browser -- --browser=webkit tests/event-navigation.spec.ts`.
+
 Home Screen installs use **GG Calendar** as both the full and compact suggested name. Selecting Week opens January 10–16. Week browsing and date selection use complete Sunday–Saturday weeks; adjacent December/February dates are shown at month boundaries, with out-of-trip day buttons disabled. The other views keep their January bounds.
 
 Opening or selecting Agenda defaults to January 10 before the trip and the current Paris date from January 10 onward (capped at January 31). Explicit date selection and day navigation still allow browsing other dates, and opening an event preserves that selection. Reopening Agenda resets its date while retaining filters and display preferences.

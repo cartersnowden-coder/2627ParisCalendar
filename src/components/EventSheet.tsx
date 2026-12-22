@@ -191,7 +191,7 @@ export default function EventSheet({
   return (
     <dialog
       ref={dialogRef}
-      className="sheet-backdrop"
+      className="sheet-backdrop event-dialog"
       aria-label={mode === "edit" ? "Event editor" : "Event details"}
       onCancel={(e) => {
         e.preventDefault();
@@ -202,11 +202,14 @@ export default function EventSheet({
       <section className="event-sheet">
         <header className="sheet-header">
           <button
-            className="icon-button"
+            type="button"
+            className={mode === "view" ? "event-back-button" : "icon-button"}
             onClick={requestClose}
             aria-label="Close event"
+            disabled={saving}
           >
             <X size={22} />
+            {mode === "view" && <span>Back</span>}
           </button>
           {mode === "edit" ? (
             <h2 id="event-sheet-title">
@@ -641,6 +644,17 @@ export default function EventSheet({
               </button>
             </div>
           </form>
+        )}
+        {mode === "view" && (
+          <footer className="event-details-footer">
+            <button
+              type="button"
+              className="secondary-button full-button"
+              onClick={requestClose}
+            >
+              Back to calendar
+            </button>
+          </footer>
         )}
       </section>
     </dialog>

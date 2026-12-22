@@ -11,7 +11,7 @@ export function useNativeDialog(open: boolean) {
     return () => {
       dialog.close();
       document.body.style.overflow = overflow;
-      previous?.focus();
+      previous?.focus({ preventScroll: true });
     };
   }, [open]);
   return ref;
