@@ -726,8 +726,9 @@ dialog.event-dialog {
 
 /* Only the selected photograph is fetched. Keep text on an opaque base while it loads. */
 .brand-header {
+  --header-shade: linear-gradient(90deg, #091323e8, #091323ab 50%, #091323e0);
   background:
-    linear-gradient(90deg, #091323e8, #091323ab 50%, #091323e0),
+    var(--header-shade),
     var(--trip-photo) center 42% / cover,
     #101722;
 }
@@ -745,6 +746,14 @@ dialog.event-dialog {
     position: sticky;
     top: 0;
     z-index: 15;
+    /* Give iOS an opaque top edge to extend behind the status icons instead
+       of sampling the photo or a translucent layer for its scroll-edge blur. */
+    background-image:
+      linear-gradient(#101722, #101722), var(--header-shade), var(--trip-photo);
+    background-size:
+      100% calc(12px + env(safe-area-inset-top, 0px)), cover, cover;
+    background-position: top, center 42%, center 42%;
+    background-repeat: no-repeat;
     padding-top: calc(10px + env(safe-area-inset-top, 0px));
     padding-left: max(12px, env(safe-area-inset-left, 0px));
     padding-right: max(12px, env(safe-area-inset-right, 0px));
