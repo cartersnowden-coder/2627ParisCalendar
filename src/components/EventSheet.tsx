@@ -209,7 +209,7 @@ export default function EventSheet({
             disabled={saving}
           >
             <X size={22} />
-            {mode === "view" && <span>Back</span>}
+            {mode === "view" && <span>Close</span>}
           </button>
           {mode === "edit" ? (
             <h2 id="event-sheet-title">

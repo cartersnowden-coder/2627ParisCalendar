@@ -66,7 +66,7 @@ test("phone event details always provide a reachable way back to the calendar", 
     const close = dialog.getByRole("button", { name: "Close event", exact: true });
     const back = dialog.getByRole("button", { name: "Back to calendar", exact: true });
     await expect(back).toBeVisible();
-    await expect(close).toContainText("Back");
+    await expect(close).toContainText("Close");
     const header = await close.boundingBox();
     const footer = await back.boundingBox();
     expect(header!.y).toBeGreaterThanOrEqual(top);
